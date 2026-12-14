@@ -68,9 +68,13 @@ const KEY_CROPS = [
 ];
 
 export default function App() {
-  const [activePage, setActivePage] = useState('DASHBOARD'); // 'DASHBOARD' | 'RATES'
+  const [activePage, setActivePage] = useState('DASHBOARD'); // 'DASHBOARD' | 'RATES' | 'MARKETS'
+  const [navOpen, setNavOpen] = useState(false);
   const [selectedChartCrop, setSelectedChartCrop] = useState('COCONUT');
   const [prices, setPrices] = useState([]);
+  const [markets, setMarkets] = useState([]);
+  const [marketsSearch, setMarketsSearch] = useState('');
+  const [marketsView, setMarketsView] = useState('LIST'); // 'CARD' | 'LIST'
   const [loading, setLoading] = useState(true);
   const [unit, setUnit] = useState('QUINTAL'); // 'QUINTAL' | 'KG'
   const [lang, setLang] = useState('EN'); // 'EN' | 'KN'
@@ -79,19 +83,24 @@ export default function App() {
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    async function loadPrices() {
-      const { data, error } = await supabase
-        .from('mandi_prices')
-        .select('*')
-        .order('price_date', { ascending: false })
-        .limit(1000);
+    async function loadData() {
+      const [pricesRes, marketsRes] = await Promise.all([
+        supabase
+          .from('mandi_prices')
+          .select('*')
+          .order('price_date', { ascending: false })
+          .limit(1000),
+        supabase
+          .from('wholesale_markets')
+          .select('district, market, commodities, last_auction_date, market_type')
+          .order('district', { ascending: true }),
+      ]);
 
-      if (!error && data) {
-        setPrices(data);
-      }
+      if (!pricesRes.error && pricesRes.data) setPrices(pricesRes.data);
+      if (!marketsRes.error && marketsRes.data) setMarkets(marketsRes.data);
       setLoading(false);
     }
-    loadPrices();
+    loadData();
   }, []);
 
   const districts = useMemo(() => {
@@ -207,6 +216,7 @@ export default function App() {
     setDistrict('ALL');
     setCategory(catId);
     setActivePage('RATES');
+    setNavOpen(false);
   };
 
   const navigateFromFooter = (page, cat = 'ALL') => {
@@ -214,6 +224,8 @@ export default function App() {
     setDistrict('ALL');
     setCategory(cat);
     setActivePage(page);
+    setNavOpen(false);
+    setMarketsSearch('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -227,7 +239,7 @@ export default function App() {
   const shareOnWhatsApp = (row) => {
     const unitLabel = unit === 'KG' ? '/ kg' : '/ quintal';
     const text = [
-      `*Karnataka Mandi Rate (${row.price_date})*`,
+      `*Karnataka Wholesale Market Rate (${row.price_date})*`,
       `Market: ${row.market} (${row.district})`,
       `Crop: ${row.commodity} (${row.variety})`,
       `Modal Rate: *${formatRate(row.modal_price)} ${unitLabel}*`,
@@ -255,6 +267,7 @@ export default function App() {
       {/* Tier 1: Top Dark Utility Strip */}
       <div className="km-utility-bar">
         <div
+          className="km-utility-inner"
           style={{
             maxWidth: 1180,
             margin: '0 auto',
@@ -298,31 +311,42 @@ export default function App() {
             padding: '0.7rem 1.25rem',
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             flexWrap: 'wrap',
-            gap: '1rem',
+            gap: '0.75rem',
           }}
         >
           {/* Left: Brand Emblem + Inline Menu Items */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem', flexWrap: 'wrap' }}>
-            <div
-              onClick={() => setActivePage('DASHBOARD')}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer' }}
-            >
-              <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                <rect x="2" y="14" width="10" height="10" rx="2" fill="#e9d8fd" />
-                <rect x="14" y="14" width="10" height="10" rx="2" fill="#f43f5e" />
-                <rect x="8" y="3" width="10" height="10" rx="2" fill="#c084fc" />
-              </svg>
-              <span style={{ fontWeight: 700, fontSize: '1.2rem', color: '#ffffff', letterSpacing: '-0.01em' }}>
-                {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Karnataka Mandi'}
-              </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem', flexWrap: 'wrap', flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <div
+                onClick={() => { setActivePage('DASHBOARD'); setNavOpen(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer' }}
+              >
+                <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                  <rect x="2" y="14" width="10" height="10" rx="2" fill="#e9d8fd" />
+                  <rect x="14" y="14" width="10" height="10" rx="2" fill="#f43f5e" />
+                  <rect x="8" y="3" width="10" height="10" rx="2" fill="#c084fc" />
+                </svg>
+                <span style={{ fontWeight: 700, fontSize: '1.2rem', color: '#ffffff', letterSpacing: '-0.01em' }}>
+                  {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Karnataka Wholesale Market'}
+                </span>
+              </div>
+
+              {/* Hamburger button — only visible on mobile via CSS */}
+              <button
+                className="km-nav-toggle"
+                onClick={() => setNavOpen((o) => !o)}
+                aria-label="Toggle navigation"
+              >
+                {navOpen ? '✕ Close' : '☰ Menu'}
+              </button>
             </div>
 
             {/* Inline Navigation Links */}
-            <nav className="km-inline-nav" aria-label="Primary Navigation">
+            <nav className={`km-inline-nav${navOpen ? ' km-nav-open' : ''}`} aria-label="Primary Navigation">
               <button
-                onClick={() => setActivePage('DASHBOARD')}
+                onClick={() => { setActivePage('DASHBOARD'); setNavOpen(false); }}
                 className={`km-inline-link ${activePage === 'DASHBOARD' ? 'km-inline-link-active' : ''}`}
               >
                 {lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
@@ -332,35 +356,23 @@ export default function App() {
                 onClick={() => {
                   setCategory('ALL');
                   setActivePage('RATES');
+                  setNavOpen(false);
                 }}
                 className={`km-inline-link ${activePage === 'RATES' && category === 'ALL' ? 'km-inline-link-active' : ''
                   }`}
               >
-                {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Mandi Rates'}
+                {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Rates'}
               </button>
 
               <button
-                onClick={() => openCategoryTab('COCONUT')}
-                className={`km-inline-link ${activePage === 'RATES' && category === 'COCONUT' ? 'km-inline-link-active' : ''
-                  }`}
+                onClick={() => {
+                  setMarketsSearch('');
+                  setActivePage('MARKETS');
+                  setNavOpen(false);
+                }}
+                className={`km-inline-link ${activePage === 'MARKETS' ? 'km-inline-link-active' : ''}`}
               >
-                {lang === 'KN' ? 'ತೆಂಗು & ಕೊಬ್ಬರಿ' : 'Coconut & Copra'}
-              </button>
-
-              <button
-                onClick={() => openCategoryTab('ARECANUT')}
-                className={`km-inline-link ${activePage === 'RATES' && category === 'ARECANUT' ? 'km-inline-link-active' : ''
-                  }`}
-              >
-                {lang === 'KN' ? 'ಅಡಿಕೆ' : 'Arecanut'}
-              </button>
-
-              <button
-                onClick={() => openCategoryTab('BANANA')}
-                className={`km-inline-link ${activePage === 'RATES' && category === 'BANANA' ? 'km-inline-link-active' : ''
-                  }`}
-              >
-                {lang === 'KN' ? 'ಬಾಳೆಹಣ್ಣು' : 'Banana'}
+                {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'}
               </button>
             </nav>
           </div>
@@ -410,33 +422,33 @@ export default function App() {
             <span style={{ margin: '0 0.55rem', opacity: 0.75 }}>&gt;</span>
             <span style={{ color: '#ffffff', fontWeight: 600 }}>
               {activePage === 'DASHBOARD'
-                ? lang === 'KN'
-                  ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್'
-                  : 'Dashboard'
-                : lang === 'KN'
-                  ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳು'
-                  : 'Live Mandi Rates'}
+                ? lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'
+                : activePage === 'MARKETS'
+                ? lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'
+                : lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Mandi Rates'}
             </span>
           </div>
 
           {/* Hero Title & Subtitle */}
-          <h1 style={{ margin: 0, fontSize: '2.05rem', fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.2 }}>
+          <h1 className="km-hero-title" style={{ margin: 0, fontSize: '2.05rem', fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.2 }}>
             {activePage === 'DASHBOARD'
-              ? lang === 'KN'
-                ? 'ಪ್ರಮುಖ ಬೆಳೆಗಳ ದರ ಅವಲೋಕನ'
-                : 'Key Commodity Price Overview'
-              : lang === 'KN'
-                ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆ ದರಗಳು'
-                : 'Karnataka Live Mandi Rates'}
+              ? lang === 'KN' ? 'ಪ್ರಮುಖ ಬೆಳೆಗಳ ದರ ಅವಲೋಕನ' : 'Key Commodity Prices — Karnataka Wholesale Market'
+              : activePage === 'MARKETS'
+              ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆಗಳು' : 'Karnataka Wholesale Markets'
+              : lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Karnataka Wholesale Market — Live Commodity Rates'}
           </h1>
-          <p style={{ margin: '0.5rem 0 0', color: '#f3e8ff', fontSize: '1rem', maxWidth: 740, lineHeight: 1.5 }}>
+          <p className="km-hero-subtitle" style={{ margin: '0.5rem 0 0', color: '#f3e8ff', fontSize: '1rem', maxWidth: 740, lineHeight: 1.5 }}>
             {activePage === 'DASHBOARD'
               ? lang === 'KN'
                 ? `ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ ಮತ್ತು ಬಾಳೆಹಣ್ಣು — ಕರ್ನಾಟಕ APMC ಮಾರುಕಟ್ಟೆಗಳ ಇತ್ತೀಚಿನ ಹರಾಜು ದರಗಳು (${latestDate})`
-                : `Track daily modal rates, price ranges, and top-paying APMC markets across Karnataka for Coconut, Copra, Arecanut, and Banana.`
+                : `Current daily prices of Coconut, Copra, Arecanut, Banana, and major vegetables from wholesale markets (mandis) across Karnataka. (${latestDate})`
+              : activePage === 'MARKETS'
+              ? lang === 'KN'
+                ? 'ಕರ್ನಾಟಕದ ಸಕ್ರಿಯ APMC ಮಾರುಕಟ್ಟೆಗಳ ಪಟ್ಟಿ — ಜಿಲ್ಲೆ, ಬೆಳೆ ಮತ್ತು ಇತ್ತೀಚಿನ ಹರಾಜು ದಿನಾಂಕ'
+                : `Directory of active APMC wholesale markets across Karnataka — ${markets.length} markets across ${new Set(markets.map(m => m.district)).size} districts.`
               : lang === 'KN'
                 ? 'ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ, ಬಾಳೆಹಣ್ಣು ಮತ್ತು ತರಕಾರಿಗಳ ದೈನಂದಿನ APMC ದರಗಳು'
-                : 'Search and compare daily minimum, modal, and maximum APMC auction rates across all Karnataka districts.'}
+                : 'Current daily prices of various commodities from wholesale markets (mandis) across all Karnataka districts — minimum, modal, and maximum auction rates.'}
           </p>
         </div>
       </section>
@@ -496,7 +508,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div style={{ marginTop: '1rem', fontSize: '1.85rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+                    <div className="km-price-value" style={{ marginTop: '1rem', fontSize: '1.85rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
                       {item.hasData ? formatRate(item.avgModal) : 'No Data'}
                       <span style={{ fontSize: '0.82rem', fontWeight: 500, marginLeft: '0.35rem', opacity: 0.88 }}>
                         {item.hasData ? (unit === 'KG' ? '/ kg' : '/ qtl') : ''}
@@ -837,64 +849,391 @@ export default function App() {
           {/* Full Data Table */}
           {loading ? (
             <div className="km-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-              Loading Karnataka mandi prices...
+              Loading Karnataka Wholesale Market prices...
             </div>
           ) : filtered.length === 0 ? (
             <div className="km-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
               No matching records found for this filter. Switch to <strong>All Crops</strong> or clear the search box.
             </div>
           ) : (
-            <div className="km-card" style={{ overflowX: 'auto', padding: 0 }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem' }}>
-                <thead>
-                  <tr
+            <>
+              {/* Desktop table */}
+              <div className="km-card km-desktop-table" style={{ overflowX: 'auto', padding: 0 }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem' }}>
+                  <thead>
+                    <tr
+                      style={{
+                        backgroundColor: '#f9fafb',
+                        textAlign: 'left',
+                        borderBottom: '2px solid #e5e7eb',
+                      }}
+                    >
+                      <th style={thStyle}>Date</th>
+                      <th style={thStyle}>District / Market</th>
+                      <th style={thStyle}>Commodity (Variety)</th>
+                      <th style={thStyle}>Min</th>
+                      <th style={thStyle}>Modal Rate</th>
+                      <th style={thStyle}>Max</th>
+                      <th style={thStyle}>Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((row) => (
+                      <tr key={row.id} className="km-row">
+                        <td style={tdStyle}>{row.price_date}</td>
+                        <td style={tdStyle}>
+                          <div style={{ fontWeight: 600, color: '#111827' }}>{row.market}</div>
+                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{row.district}</div>
+                        </td>
+                        <td style={tdStyle}>
+                          <div style={{ fontWeight: 600, color: '#111827' }}>
+                            {formatCommodity(row.commodity)}
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                            {row.variety} • {row.grade}
+                          </div>
+                        </td>
+                        <td style={tdStyle}>{formatRate(row.min_price)}</td>
+                        <td style={{ ...tdStyle, fontWeight: 700, color: '#42145f', fontSize: '1.02rem' }}>
+                          {formatRate(row.modal_price)}
+                        </td>
+                        <td style={tdStyle}>{formatRate(row.max_price)}</td>
+                        <td style={tdStyle}>
+                          <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn">
+                            WhatsApp
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile card list */}
+              <div className="km-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {filtered.map((row) => (
+                  <div
+                    key={row.id}
                     style={{
-                      backgroundColor: '#f9fafb',
-                      textAlign: 'left',
-                      borderBottom: '2px solid #e5e7eb',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: 8,
+                      padding: '0.9rem 1rem',
+                      boxShadow: '0 1px 4px rgba(17,24,39,0.05)',
                     }}
                   >
-                    <th style={thStyle}>Date</th>
-                    <th style={thStyle}>District / Market</th>
-                    <th style={thStyle}>Commodity (Variety)</th>
-                    <th style={thStyle}>Min</th>
-                    <th style={thStyle}>Modal Rate</th>
-                    <th style={thStyle}>Max</th>
-                    <th style={thStyle}>Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((row) => (
-                    <tr key={row.id} className="km-row">
-                      <td style={tdStyle}>{row.price_date}</td>
-                      <td style={tdStyle}>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>{row.market}</div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{row.district}</div>
-                      </td>
-                      <td style={tdStyle}>
-                        <div style={{ fontWeight: 600, color: '#111827' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>
                           {formatCommodity(row.commodity)}
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>
-                          {row.variety} • {row.grade}
+                        <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.1rem' }}>
+                          {row.variety} {row.grade ? `• ${row.grade}` : ''}
                         </div>
-                      </td>
-                      <td style={tdStyle}>{formatRate(row.min_price)}</td>
-                      <td style={{ ...tdStyle, fontWeight: 700, color: '#42145f', fontSize: '1.02rem' }}>
-                        {formatRate(row.modal_price)}
-                      </td>
-                      <td style={tdStyle}>{formatRate(row.max_price)}</td>
-                      <td style={tdStyle}>
-                        <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn">
-                          WhatsApp
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#42145f' }}>
+                          {formatRate(row.modal_price)}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>
+                          {unit === 'KG' ? '/ kg' : '/ qtl'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', color: '#4b5563', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                      <span>📍 {row.market}</span>
+                      <span>🗺 {row.district}</span>
+                      <span>📅 {row.price_date}</span>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                        Min {formatRate(row.min_price)} · Max {formatRate(row.max_price)}
+                      </div>
+                      <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn" style={{ fontSize: '0.75rem', padding: '0.3rem 0.7rem' }}>
+                        Share
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
+        </main>
+      )}
+
+      {/* ===================== VIEW 3: MARKETS DIRECTORY ===================== */}
+      {activePage === 'MARKETS' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          {/* Toolbar: search + result count + view toggle */}
+          <div
+            className="km-card"
+            style={{ marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}
+          >
+            {/* Search input */}
+            <div style={{ flex: 1, minWidth: 220, position: 'relative' }}>
+              <input
+                type="text"
+                className="km-input"
+                style={{ width: '100%', paddingRight: '2.4rem' }}
+                placeholder={lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ಅಥವಾ ಜಿಲ್ಲೆ ಹುಡುಕಿ...' : 'Search by market name or district...'}
+                value={marketsSearch}
+                onChange={(e) => setMarketsSearch(e.target.value)}
+              />
+              <svg
+                width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="#9ca3af" strokeWidth="2.2"
+                style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+              >
+                <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" strokeLinecap="round" />
+              </svg>
+            </div>
+
+            {/* Result count */}
+            <div style={{ fontSize: '0.85rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
+              {loading ? 'Loading…' : (() => {
+                const q = marketsSearch.toLowerCase().trim();
+                const count = q
+                  ? markets.filter(m => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q)).length
+                  : markets.length;
+                return `${count} market${count !== 1 ? 's' : ''}`;
+              })()}
+            </div>
+
+            {/* Card / List toggle */}
+            <div style={{
+              display: 'flex', borderRadius: 6, border: '1.5px solid #e5e7eb',
+              overflow: 'hidden', flexShrink: 0,
+            }}>
+              <button
+                onClick={() => setMarketsView('CARD')}
+                title="Card view"
+                style={{
+                  padding: '0.38rem 0.7rem', border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: '0.35rem',
+                  fontSize: '0.82rem', fontWeight: 600,
+                  backgroundColor: marketsView === 'CARD' ? '#42145f' : '#ffffff',
+                  color: marketsView === 'CARD' ? '#ffffff' : '#6b7280',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
+                }}
+              >
+                {/* Grid icon */}
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                  <rect x="1" y="1" width="6" height="6" rx="1" />
+                  <rect x="9" y="1" width="6" height="6" rx="1" />
+                  <rect x="1" y="9" width="6" height="6" rx="1" />
+                  <rect x="9" y="9" width="6" height="6" rx="1" />
+                </svg>
+                Cards
+              </button>
+              <button
+                onClick={() => setMarketsView('LIST')}
+                title="List view"
+                style={{
+                  padding: '0.38rem 0.7rem', border: 'none', borderLeft: '1.5px solid #e5e7eb',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
+                  fontSize: '0.82rem', fontWeight: 600,
+                  backgroundColor: marketsView === 'LIST' ? '#42145f' : '#ffffff',
+                  color: marketsView === 'LIST' ? '#ffffff' : '#6b7280',
+                  transition: 'background-color 0.15s ease, color 0.15s ease',
+                }}
+              >
+                {/* List icon */}
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                  <rect x="1" y="2" width="14" height="2" rx="1" />
+                  <rect x="1" y="7" width="14" height="2" rx="1" />
+                  <rect x="1" y="12" width="14" height="2" rx="1" />
+                </svg>
+                List
+              </button>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="km-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
+              {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ಮಾಹಿತಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Loading markets directory...'}
+            </div>
+          ) : (() => {
+            const q = marketsSearch.toLowerCase().trim();
+            const filtered = q
+              ? markets.filter(m => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q))
+              : markets;
+
+            if (filtered.length === 0) {
+              return (
+                <div className="km-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
+                  {lang === 'KN' ? 'ಯಾವುದೇ ಮಾರುಕಟ್ಟೆ ಕಂಡುಬಂದಿಲ್ಲ.' : 'No markets found for that search.'}
+                </div>
+              );
+            }
+
+            const viewPricesBtn = (m) => (
+              <button
+                onClick={() => {
+                  setSearch(m.market);
+                  setCategory('ALL');
+                  setDistrict('ALL');
+                  setActivePage('RATES');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                style={{
+                  background: 'none', border: 'none',
+                  color: '#42145f', fontWeight: 700, fontSize: '0.82rem',
+                  cursor: 'pointer', padding: 0, whiteSpace: 'nowrap',
+                }}
+              >
+                {lang === 'KN' ? 'ದರ ನೋಡಿ →' : 'View Prices →'}
+              </button>
+            );
+
+            // Group by district for both views
+            const byDistrict = filtered.reduce((acc, m) => {
+              (acc[m.district] = acc[m.district] || []).push(m);
+              return acc;
+            }, {});
+
+            const districtEntries = Object.entries(byDistrict).sort(([a], [b]) => a.localeCompare(b));
+
+            /* ── CARD VIEW ── */
+            if (marketsView === 'CARD') {
+              return districtEntries.map(([district, distMarkets]) => (
+                <div key={district} style={{ marginBottom: '1.75rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
+                    <span style={{
+                      fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.07em',
+                      textTransform: 'uppercase', color: '#42145f',
+                      backgroundColor: '#f3e8ff', padding: '0.2rem 0.65rem', borderRadius: 999,
+                    }}>
+                      {district}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: '#9ca3af' }}>
+                      {distMarkets.length} market{distMarkets.length !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+
+                  <div className="km-markets-grid">
+                    {distMarkets.map((m) => (
+                      <div key={`${m.district}|${m.market}`} className="km-market-card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: '0.97rem', color: '#111827' }}>{m.market}</div>
+                            <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.1rem' }}>
+                              {m.market_type || 'Primary Wholesale Market (APMC)'}
+                            </div>
+                          </div>
+                          {m.last_auction_date && (
+                            <span style={{
+                              fontSize: '0.7rem', fontWeight: 600, color: '#16a34a',
+                              backgroundColor: '#dcfce7', padding: '0.18rem 0.55rem',
+                              borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
+                            }}>
+                              {m.last_auction_date}
+                            </span>
+                          )}
+                        </div>
+
+                        {m.commodities && m.commodities.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.65rem' }}>
+                            {m.commodities.slice(0, 5).map((c) => (
+                              <span key={c} style={{
+                                fontSize: '0.72rem', backgroundColor: '#f3f4f6',
+                                color: '#374151', padding: '0.15rem 0.5rem',
+                                borderRadius: 999, border: '1px solid #e5e7eb',
+                              }}>{c}</span>
+                            ))}
+                            {m.commodities.length > 5 && (
+                              <span style={{ fontSize: '0.72rem', color: '#6b7280', padding: '0.15rem 0.4rem' }}>
+                                +{m.commodities.length - 5} more
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <div style={{
+                          marginTop: '0.9rem', paddingTop: '0.7rem',
+                          borderTop: '1px solid #f1f5f9',
+                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                        }}>
+                          <span style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                            {m.commodities ? `${m.commodities.length} commodit${m.commodities.length !== 1 ? 'ies' : 'y'}` : ''}
+                          </span>
+                          {viewPricesBtn(m)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ));
+            }
+
+            /* ── LIST VIEW ── */
+            return (
+              <div className="km-card" style={{ padding: 0, overflow: 'hidden' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#f9fafb', borderBottom: '2px solid #e5e7eb', textAlign: 'left' }}>
+                      <th style={thStyle}>#</th>
+                      <th style={thStyle}>{lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ' : 'Market'}</th>
+                      <th style={thStyle}>{lang === 'KN' ? 'ಜಿಲ್ಲೆ' : 'District'}</th>
+                      <th style={thStyle} className="km-markets-list-commodities">{lang === 'KN' ? 'ಬೆಳೆಗಳು' : 'Commodities'}</th>
+                      <th style={thStyle}>{lang === 'KN' ? 'ಇತ್ತೀಚಿನ ಹರಾಜು' : 'Last Auction'}</th>
+                      <th style={thStyle}></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((m, idx) => (
+                      <tr key={`${m.district}|${m.market}`} className="km-row">
+                        <td style={{ ...tdStyle, color: '#9ca3af', fontSize: '0.8rem', width: 40 }}>{idx + 1}</td>
+                        <td style={tdStyle}>
+                          <div style={{ fontWeight: 600, color: '#111827' }}>{m.market}</div>
+                          <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: '0.1rem' }}>
+                            {m.market_type || 'APMC'}
+                          </div>
+                        </td>
+                        <td style={tdStyle}>
+                          <span style={{
+                            fontSize: '0.78rem', fontWeight: 600, color: '#42145f',
+                            backgroundColor: '#f3e8ff', padding: '0.18rem 0.6rem', borderRadius: 999,
+                          }}>
+                            {m.district}
+                          </span>
+                        </td>
+                        <td style={{ ...tdStyle, maxWidth: 260 }} className="km-markets-list-commodities">
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
+                            {(m.commodities || []).slice(0, 4).map((c) => (
+                              <span key={c} style={{
+                                fontSize: '0.7rem', backgroundColor: '#f3f4f6',
+                                color: '#374151', padding: '0.12rem 0.45rem',
+                                borderRadius: 999, border: '1px solid #e5e7eb',
+                              }}>{c}</span>
+                            ))}
+                            {(m.commodities || []).length > 4 && (
+                              <span style={{ fontSize: '0.7rem', color: '#6b7280', padding: '0.12rem 0.3rem' }}>
+                                +{m.commodities.length - 4} more
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td style={tdStyle}>
+                          {m.last_auction_date ? (
+                            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#16a34a' }}>
+                              {m.last_auction_date}
+                            </span>
+                          ) : (
+                            <span style={{ fontSize: '0.8rem', color: '#9ca3af' }}>—</span>
+                          )}
+                        </td>
+                        <td style={{ ...tdStyle, textAlign: 'right' }}>
+                          {viewPricesBtn(m)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
         </main>
       )}
 
@@ -910,14 +1249,14 @@ export default function App() {
                 <rect x="8" y="3" width="10" height="10" rx="2" fill="#c084fc" />
               </svg>
               <span style={{ fontWeight: 700, fontSize: '1.12rem', color: '#ffffff' }}>
-                {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Karnataka Mandi'}
+                {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Karnataka Wholesale Market'}
               </span>
             </div>
 
             <p style={{ margin: '0 0 0.9rem', lineHeight: 1.6, color: '#e9d8fd' }}>
               {lang === 'KN'
                 ? 'ಕರ್ನಾಟಕದ ಪ್ರಮುಖ APMC ಮಾರುಕಟ್ಟೆಗಳ ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ, ಬಾಳೆಹಣ್ಣು ಮತ್ತು ತರಕಾರಿಗಳ ದೈನಂದಿನ ಹರಾಜು ದರಗಳ ಮಾಹಿತಿ ತಾಣ.'
-                : 'Daily APMC agricultural market price tracker for Karnataka—covering Coconut, Copra, Arecanut, Banana, and major vegetables.'}
+                : 'Current daily prices of Coconut, Copra, Arecanut, Banana, and major vegetables from wholesale markets (mandis) across Karnataka.'}
             </p>
 
             <div
@@ -953,17 +1292,8 @@ export default function App() {
             <button onClick={() => navigateFromFooter('RATES', 'ALL')} className="km-footer-link">
               {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'All Live Mandi Rates'}
             </button>
-            <button onClick={() => navigateFromFooter('RATES', 'COCONUT')} className="km-footer-link">
-              {lang === 'KN' ? 'ತೆಂಗು & ಕೊಬ್ಬರಿ ದರಗಳು' : 'Coconut & Copra Rates'}
-            </button>
-            <button onClick={() => navigateFromFooter('RATES', 'ARECANUT')} className="km-footer-link">
-              {lang === 'KN' ? 'ಅಡಿಕೆ ದರಗಳು' : 'Arecanut Rates'}
-            </button>
-            <button onClick={() => navigateFromFooter('RATES', 'BANANA')} className="km-footer-link">
-              {lang === 'KN' ? 'ಬಾಳೆಹಣ್ಣು ದರಗಳು' : 'Banana Rates'}
-            </button>
-            <button onClick={() => navigateFromFooter('RATES', 'VEG')} className="km-footer-link">
-              {lang === 'KN' ? 'ತರಕಾರಿ ದರಗಳು' : 'Vegetable Rates'}
+            <button onClick={() => navigateFromFooter('MARKETS')} className="km-footer-link">
+              {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ಡೈರೆಕ್ಟರಿ' : 'Markets Directory'}
             </button>
           </div>
 
@@ -1016,7 +1346,7 @@ export default function App() {
           >
             <div>
               © {new Date().getFullYear()}{' '}
-              {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ (Karnataka Mandi)' : 'Karnataka Mandi'}.{' '}
+              {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ (Karnataka Mandi)' : 'Karnataka Wholesale Market'}.{' '}
               {lang === 'KN'
                 ? 'ದತ್ತಾಂಶ ಕೃಪೆ: data.gov.in (OGD India).'
                 : 'Data courtesy of data.gov.in (OGD India).'}

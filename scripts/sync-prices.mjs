@@ -81,6 +81,56 @@ async function syncKarnatakaPrices() {
   }
 
   console.log(`Saved ${rowsToUpsert.length} Karnataka mandi rows to Supabase.`);
+
+  // Update the wholesale_markets directory with active Karnataka APMCs
+  const { data: existingMarkets } = await supabase
+    .from('wholesale_markets')
+    .select('district, market, commodities');
+
+  const existingMap = new Map(
+    (existingMarkets || []).map((m) => [
+      `${m.district}|${m.market}`,
+      new Set(m.commodities || []),
+    ])
+  );
+
+  const marketMap = new Map();
+  for (const row of rowsToUpsert) {
+    const key = `${row.district}|${row.market}`;
+    if (!marketMap.has(key)) {
+      marketMap.set(key, {
+        district: row.district,
+        market: row.market,
+        state: 'Karnataka',
+        market_type: 'Primary Wholesale Market (APMC)',
+        commoditiesSet: new Set(existingMap.get(key) || []),
+        last_auction_date: row.price_date,
+      });
+    }
+    const entry = marketMap.get(key);
+    entry.commoditiesSet.add(row.commodity);
+    if (row.price_date > entry.last_auction_date) {
+      entry.last_auction_date = row.price_date;
+    }
+  }
+
+  const marketsToUpsert = Array.from(marketMap.values()).map(
+    ({ commoditiesSet, ...rest }) => ({
+      ...rest,
+      commodities: Array.from(commoditiesSet).sort(),
+      updated_at: new Date().toISOString(),
+    })
+  );
+
+  const { error: marketError } = await supabase
+    .from('wholesale_markets')
+    .upsert(marketsToUpsert, { onConflict: 'district,market' });
+
+  if (marketError) {
+    throw new Error(`Wholesale markets upsert failed: ${marketError.message}`);
+  }
+
+  console.log(`Updated ${marketsToUpsert.length} Karnataka wholesale markets in Supabase.`);
 }
 
 syncKarnatakaPrices().catch((err) => {
