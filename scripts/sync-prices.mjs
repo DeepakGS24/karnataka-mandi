@@ -1,0 +1,89 @@
+import 'dotenv/config';
+import { createClient } from '@supabase/supabase-js';
+
+const supabase = createClient(
+  process.env.VITE_SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY
+);
+
+const API_URL = 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070';
+
+function toIsoDate(ddmmyyyy) {
+  if (!ddmmyyyy || !ddmmyyyy.includes('/')) return null;
+  const [dd, mm, yyyy] = ddmmyyyy.split('/');
+  return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+}
+
+async function syncKarnatakaPrices() {
+  const params = new URLSearchParams({
+    'api-key': process.env.DATA_GOV_API_KEY,
+    format: 'json',
+    limit: '1000',
+    'filters[state.keyword]': 'Karnataka',
+  });
+
+  console.log('Fetching Karnataka mandi rates from data.gov.in...');
+  const response = await fetch(`${API_URL}?${params.toString()}`);
+
+  if (!response.ok) {
+    throw new Error(`API request failed with status ${response.status}`);
+  }
+
+  const data = await response.json();
+  const records = data.records || [];
+  console.log(`Fetched ${records.length} raw records.`);
+
+  const uniqueRows = new Map();
+
+  for (const item of records) {
+    const priceDate = toIsoDate(item.arrival_date);
+    const minPrice = Number(item.min_price);
+    const maxPrice = Number(item.max_price);
+    const modalPrice = Number(item.modal_price);
+
+    if (!priceDate || Number.isNaN(modalPrice) || modalPrice <= 0) continue;
+
+    const market = (item.market || 'Unknown').trim();
+    const commodity = (item.commodity || 'Unknown').trim();
+    const variety = (item.variety || 'Other').trim();
+    const key = `${priceDate}|${market}|${commodity}|${variety}`;
+
+    uniqueRows.set(key, {
+      price_date: priceDate,
+      district: (item.district || 'Unknown').trim(),
+      market,
+      commodity,
+      variety,
+      grade: (item.grade || 'FAQ').trim(),
+      min_price: Number.isNaN(minPrice) ? modalPrice : minPrice,
+      max_price: Number.isNaN(maxPrice) ? modalPrice : maxPrice,
+      modal_price: modalPrice,
+      unit: 'QUINTAL',
+      fetched_at: new Date().toISOString(),
+    });
+  }
+
+  const rowsToUpsert = Array.from(uniqueRows.values());
+
+  if (rowsToUpsert.length === 0) {
+    console.log('No valid rows returned today.');
+    return;
+  }
+
+  const { error } = await supabase
+    .from('mandi_prices')
+    .upsert(rowsToUpsert, {
+      onConflict: 'price_date,market,commodity,variety',
+    });
+
+  if (error) {
+    throw new Error(`Supabase upsert failed: ${error.message}`);
+  }
+
+  console.log(`Saved ${rowsToUpsert.length} Karnataka mandi rows to Supabase.`);
+}
+
+syncKarnatakaPrices().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
