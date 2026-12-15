@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabaseClient';
 import PriceTrendChart from './PriceTrendChart';
+import BuyFarmProduce from './BuyFarmProduce';
+import BuyFarmland from './BuyFarmland';
 
 const KANNADA_CROPS = {
   coconut: 'ತೆಂಗಿನಕಾಯಿ (Coconut)',
@@ -68,14 +70,32 @@ const KEY_CROPS = [
   },
 ];
 
+// Maps page id <-> URL hash fragment
+const PAGE_HASH = {
+  DASHBOARD: '',
+  RATES:     'rates',
+  MARKETS:   'markets',
+  TRENDS:    'trends',
+  BUY:       'buy',
+  FARMLAND:  'farmland',
+};
+
+const HASH_PAGE = Object.fromEntries(
+  Object.entries(PAGE_HASH).map(([k, v]) => [v, k])
+);
+
 export default function App() {
-  const [activePage, setActivePage] = useState('DASHBOARD'); // 'DASHBOARD' | 'RATES' | 'MARKETS' | 'TRENDS'
+  const [activePage, setActivePage] = useState(() => {
+    if (typeof window === 'undefined') return 'DASHBOARD';
+    const hash = window.location.hash.replace('#', '').replace(/^\//, '').toLowerCase();
+    return HASH_PAGE[hash] || 'DASHBOARD';
+  });
   const [navOpen, setNavOpen] = useState(false);
   const [selectedChartCrop, setSelectedChartCrop] = useState('COCONUT');
   const [prices, setPrices] = useState([]);
   const [markets, setMarkets] = useState([]);
   const [marketsSearch, setMarketsSearch] = useState('');
-  // Default: CARD on mobile (≤768px), LIST on desktop
+  // Default: CARD on mobile (<=768px), LIST on desktop
   const [marketsView, setMarketsView] = useState(
     () => (typeof window !== 'undefined' && window.innerWidth <= 768) ? 'CARD' : 'LIST'
   );
@@ -87,6 +107,7 @@ export default function App() {
     mq.addEventListener('change', handler);
     return () => mq.removeEventListener('change', handler);
   }, []);
+
   const [loading, setLoading] = useState(true);
   const [unit, setUnit] = useState('QUINTAL'); // 'QUINTAL' | 'KG'
   const [lang, setLang] = useState('EN'); // 'EN' | 'KN'
@@ -99,6 +120,34 @@ export default function App() {
   const [trendDistrict, setTrendDistrict] = useState('ALL');
   const [trendRows, setTrendRows] = useState([]);
   const [trendLoading, setTrendLoading] = useState(false);
+
+  // Sync browser back/forward buttons and manual URL hash edits
+  useEffect(() => {
+    const readHash = () => {
+      const hash = window.location.hash.replace('#', '').replace(/^\//, '').toLowerCase();
+      const page = HASH_PAGE[hash] || 'DASHBOARD';
+      setActivePage(page);
+    };
+    window.addEventListener('popstate', readHash);
+    window.addEventListener('hashchange', readHash);
+    return () => {
+      window.removeEventListener('popstate', readHash);
+      window.removeEventListener('hashchange', readHash);
+    };
+  }, []);
+
+  // navigate() — sets page state AND updates the shareable URL hash
+  const navigate = (page, extraFn) => {
+    const hash = PAGE_HASH[page] ?? '';
+    const targetHash = hash ? `#${hash}` : '';
+    const targetUrl = hash ? `#${hash}` : window.location.pathname + window.location.search;
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetUrl);
+    }
+    setActivePage(page);
+    extraFn?.();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     async function loadData() {
@@ -323,25 +372,24 @@ export default function App() {
     setSearch('');
     setDistrict('ALL');
     setCategory(catId);
-    setActivePage('RATES');
     setNavOpen(false);
+    navigate('RATES');
   };
 
   const navigateFromFooter = (page, cat = 'ALL') => {
     setSearch('');
     setDistrict('ALL');
     setCategory(cat);
-    setActivePage(page);
-    setNavOpen(false);
     setMarketsSearch('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setNavOpen(false);
+    navigate(page);
   };
 
   const openCropInRates = (cropCfg) => {
     setCategory('ALL');
     setDistrict('ALL');
     setSearch(cropCfg.searchQuery);
-    setActivePage('RATES');
+    navigate('RATES');
   };
 
   const shareOnWhatsApp = (row) => {
@@ -428,7 +476,7 @@ export default function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem', flexWrap: 'wrap', flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
               <div
-                onClick={() => { setActivePage('DASHBOARD'); setNavOpen(false); }}
+                onClick={() => { navigate('DASHBOARD'); setNavOpen(false); }}
                 style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer' }}
               >
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -454,7 +502,7 @@ export default function App() {
             {/* Inline Navigation Links */}
             <nav className={`km-inline-nav${navOpen ? ' km-nav-open' : ''}`} aria-label="Primary Navigation">
               <button
-                onClick={() => { setActivePage('DASHBOARD'); setNavOpen(false); }}
+                onClick={() => { navigate('DASHBOARD'); setNavOpen(false); }}
                 className={`km-inline-link ${activePage === 'DASHBOARD' ? 'km-inline-link-active' : ''}`}
               >
                 {lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
@@ -463,11 +511,10 @@ export default function App() {
               <button
                 onClick={() => {
                   setCategory('ALL');
-                  setActivePage('RATES');
+                  navigate('RATES');
                   setNavOpen(false);
                 }}
-                className={`km-inline-link ${activePage === 'RATES' && category === 'ALL' ? 'km-inline-link-active' : ''
-                  }`}
+                className={`km-inline-link ${activePage === 'RATES' && category === 'ALL' ? 'km-inline-link-active' : ''}`}
               >
                 {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Rates'}
               </button>
@@ -475,7 +522,7 @@ export default function App() {
               <button
                 onClick={() => {
                   setMarketsSearch('');
-                  setActivePage('MARKETS');
+                  navigate('MARKETS');
                   setNavOpen(false);
                 }}
                 className={`km-inline-link ${activePage === 'MARKETS' ? 'km-inline-link-active' : ''}`}
@@ -485,12 +532,34 @@ export default function App() {
 
               <button
                 onClick={() => {
-                  setActivePage('TRENDS');
+                  navigate('TRENDS');
                   setNavOpen(false);
                 }}
                 className={`km-inline-link ${activePage === 'TRENDS' ? 'km-inline-link-active' : ''}`}
               >
                 {lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Trends'}
+              </button>
+
+              <button
+                onClick={() => {
+                  navigate('BUY');
+                  setNavOpen(false);
+                }}
+                className={`km-inline-link ${activePage === 'BUY' ? 'km-inline-link-active' : ''}`}
+                style={{ color: activePage === 'BUY' ? '#ffffff' : '#86efac' }}
+              >
+                {lang === 'KN' ? 'ಖರೀದಿಸಿ' : 'Buy'}
+              </button>
+
+              <button
+                onClick={() => {
+                  navigate('FARMLAND');
+                  setNavOpen(false);
+                }}
+                className={`km-inline-link ${activePage === 'FARMLAND' ? 'km-inline-link-active' : ''}`}
+                style={{ color: activePage === 'FARMLAND' ? '#ffffff' : '#6ee7b7' }}
+              >
+                {lang === 'KN' ? 'ಕೃಷಿ ಭೂಮಿ' : 'Farmland'}
               </button>
             </nav>
           </div>
@@ -532,7 +601,7 @@ export default function App() {
           {/* Breadcrumbs */}
           <div style={{ fontSize: '0.84rem', color: '#e9d8fd', marginBottom: '0.85rem', fontWeight: 500 }}>
             <span
-              onClick={() => setActivePage('DASHBOARD')}
+              onClick={() => navigate('DASHBOARD')}
               style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}
             >
               {lang === 'KN' ? 'ಮುಖಪುಟ' : 'Home'}
@@ -545,6 +614,10 @@ export default function App() {
                 ? lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'
                 : activePage === 'TRENDS'
                 ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Price Trends'
+                : activePage === 'BUY'
+                ? lang === 'KN' ? 'ಖರೀದಿಸಿ' : 'Buy'
+                : activePage === 'FARMLAND'
+                ? lang === 'KN' ? 'ಕೃಷಿ ಭೂಮಿ' : 'Farmland'
                 : lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Mandi Rates'}
             </span>
           </div>
@@ -557,6 +630,10 @@ export default function App() {
               ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆಗಳು' : 'Karnataka Wholesale Markets'
               : activePage === 'TRENDS'
               ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ ವಿಶ್ಲೇಷಣೆ' : 'Price Trend Analysis'
+              : activePage === 'BUY'
+              ? lang === 'KN' ? 'ತಾಜಾ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಖರೀದಿಸಿ — DGS FarmVille' : 'Buy Fresh Farm Produce — DGS FarmVille'
+              : activePage === 'FARMLAND'
+              ? lang === 'KN' ? 'ಗೂಳೂರು, ತುಮಕೂರು ಜಿಲ್ಲೆಯ ಬಳಿ ನಿರ್ವಹಿತ ಕೃಷಿ ಭೂಮಿ (Managed Farmland)' : 'Managed Farmland Near Gulur, Tumkur District'
               : lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Karnataka Wholesale Market — Live Commodity Rates'}
           </h1>
           <p className="km-hero-subtitle" style={{ margin: '0.5rem 0 0', color: '#f3e8ff', fontSize: '1rem', maxWidth: 740, lineHeight: 1.5 }}>
@@ -572,6 +649,14 @@ export default function App() {
               ? lang === 'KN'
                 ? 'ದಿನಾಂಕದ ಮೂಲಕ ಸರಾಸರಿ ಮಾದರಿ ದರ, ಕನಿಷ್ಠ ಮತ್ತು ಗರಿಷ್ಠ ದರಗಳ ಪ್ರವೃತ್ತಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ'
                 : 'Track average modal rates, daily price ranges, and top-performing APMC markets over time for any commodity.'
+              : activePage === 'BUY'
+              ? lang === 'KN'
+                ? 'DGS FarmVille ನಿಂದ ನೇರ ತೋಟ-ಖರೀದಿದಾರ ಸಗಟು ಮತ್ತು ಚಿಲ್ಲರೆ ಆರ್ಡರ್. WhatsApp ಅಥವಾ ಫೋನ್ ಮೂಲಕ ಸಂಪರ್ಕಿಸಿ.'
+                : "Direct farm-to-buyer wholesale & retail orders from DGS FarmVille. Contact us via WhatsApp or phone for today's farm-gate availability."
+              : activePage === 'FARMLAND'
+              ? lang === 'KN'
+                ? 'ಸ್ಥಿರ, ರಾಸಾಯನಿಕ ಮುಕ್ತ ಕೃಷಿ ಭೂಮಿ ಮಾಲೀಕತ್ವ — ಕೃಷಿ ಮತ್ತು ನಿರ್ವಹಣೆ ಸಂಪೂರ್ಣ ನಮ್ಮ ಜವಾಬ್ದಾರಿ.'
+                : 'Own natural, chemical-free farmland with complete end-to-end cultivation and maintenance handled for you.'
               : lang === 'KN'
                 ? 'ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ, ಬಾಳೆಹಣ್ಣು ಮತ್ತು ತರಕಾರಿಗಳ ದೈನಂದಿನ APMC ದರಗಳು'
                 : 'Current daily prices of various commodities from wholesale markets (mandis) across all Karnataka districts — minimum, modal, and maximum auction rates.'}
@@ -846,7 +931,7 @@ export default function App() {
                     onClick={() => {
                       setSearch('');
                       setCategory('ALL');
-                      setActivePage('RATES');
+                      navigate('RATES');
                     }}
                     className="km-primary-btn"
                     style={{ width: '100%', marginTop: '1.15rem', padding: '0.62rem' }}
@@ -1183,11 +1268,11 @@ export default function App() {
             </div>
           ) : (() => {
             const q = marketsSearch.toLowerCase().trim();
-            const filtered = q
+            const filteredMarkets = q
               ? markets.filter(m => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q))
               : markets;
 
-            if (filtered.length === 0) {
+            if (filteredMarkets.length === 0) {
               return (
                 <div className="km-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
                   {lang === 'KN' ? 'ಯಾವುದೇ ಮಾರುಕಟ್ಟೆ ಕಂಡುಬಂದಿಲ್ಲ.' : 'No markets found for that search.'}
@@ -1201,8 +1286,7 @@ export default function App() {
                   setSearch(m.market);
                   setCategory('ALL');
                   setDistrict('ALL');
-                  setActivePage('RATES');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  navigate('RATES');
                 }}
                 style={{
                   background: 'none', border: 'none',
@@ -1214,8 +1298,8 @@ export default function App() {
               </button>
             );
 
-            // Group by district for both views
-            const byDistrict = filtered.reduce((acc, m) => {
+            // Group by district for card view
+            const byDistrict = filteredMarkets.reduce((acc, m) => {
               (acc[m.district] = acc[m.district] || []).push(m);
               return acc;
             }, {});
@@ -1224,15 +1308,15 @@ export default function App() {
 
             /* ── CARD VIEW ── */
             if (marketsView === 'CARD') {
-              return districtEntries.map(([district, distMarkets]) => (
-                <div key={district} style={{ marginBottom: '1.75rem' }}>
+              return districtEntries.map(([distName, distMarkets]) => (
+                <div key={distName} style={{ marginBottom: '1.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.75rem' }}>
                     <span style={{
                       fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.07em',
                       textTransform: 'uppercase', color: '#42145f',
                       backgroundColor: '#f3e8ff', padding: '0.2rem 0.65rem', borderRadius: 999,
                     }}>
-                      {district}
+                      {distName}
                     </span>
                     <span style={{ fontSize: '0.78rem', color: '#9ca3af' }}>
                       {distMarkets.length} market{distMarkets.length !== 1 ? 's' : ''}
@@ -1309,7 +1393,7 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((m, idx) => (
+                    {filteredMarkets.map((m, idx) => (
                       <tr key={`${m.district}|${m.market}`} className="km-row">
                         <td style={{ ...tdStyle, color: '#9ca3af', fontSize: '0.8rem', width: 40 }} className="km-markets-list-num">{idx + 1}</td>
                         <td style={tdStyle}>
@@ -1373,11 +1457,9 @@ export default function App() {
       {/* ===================== VIEW 4: PRICE TRENDS ===================== */}
       {activePage === 'TRENDS' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
-
           {/* Controls card */}
           <div className="km-card" style={{ marginBottom: '1.25rem' }}>
             <div className="km-trends-controls">
-
               {/* Crop selector */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: '2 1 200px' }}>
                 <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#42145f', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -1391,7 +1473,7 @@ export default function App() {
                   {['Coconut', 'Copra', 'Arecanut', 'Banana'].map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
-                  {allCropNames.filter(c => !['Coconut','Copra','Arecanut','Banana'].includes(c)).map((c) => (
+                  {allCropNames.filter(c => !['Coconut', 'Copra', 'Arecanut', 'Banana'].includes(c)).map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
@@ -1487,7 +1569,20 @@ export default function App() {
               </button>
             ))}
           </div>
+        </main>
+      )}
 
+      {/* ===================== VIEW 5: BUY — DGS FARMVILLE ===================== */}
+      {activePage === 'BUY' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <BuyFarmProduce lang={lang} unit={unit} prices={prices} />
+        </main>
+      )}
+
+      {/* ===================== VIEW 6: FARMLAND ===================== */}
+      {activePage === 'FARMLAND' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <BuyFarmland lang={lang} />
         </main>
       )}
 
@@ -1548,6 +1643,12 @@ export default function App() {
             </button>
             <button onClick={() => navigateFromFooter('MARKETS')} className="km-footer-link">
               {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ಡೈರೆಕ್ಟರಿ' : 'Markets Directory'}
+            </button>
+            <button onClick={() => navigateFromFooter('BUY')} className="km-footer-link" style={{ color: '#86efac', fontWeight: 700 }}>
+              {lang === 'KN' ? 'DGS FarmVille ನಿಂದ ಖರೀದಿಸಿ 🌾' : 'Buy from DGS FarmVille 🌾'}
+            </button>
+            <button onClick={() => navigateFromFooter('FARMLAND')} className="km-footer-link" style={{ color: '#6ee7b7', fontWeight: 700 }}>
+              {lang === 'KN' ? 'ನಿರ್ವಹಿತ ಕೃಷಿ ಭೂಮಿ (ಗೂಳೂರು, ತುಮಕೂರು) 🌱' : 'Managed Farmland (Gulur, Tumkur) 🌱'}
             </button>
           </div>
 

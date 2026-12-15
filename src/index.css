@@ -621,3 +621,148 @@ body {
     display: block;
   }
 }
+
+/* ── Buy / DGS FarmVille page ── */
+.km-buy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.km-buy-product-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.km-buy-media-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 1040px) {
+  .km-buy-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .km-buy-media-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .km-buy-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Farmland page ── */
+.km-farmland-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.km-farmland-media-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+@media (max-width: 1040px) {
+  .km-farmland-pillars {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .km-farmland-media-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 540px) {
+  .km-farmland-pillars {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Buy & Farmland page — mobile fixes ── */
+
+/* Banner inner layout: text + buttons */
+.km-page-banner-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.km-page-banner-text {
+  flex: 1 1 260px;
+  min-width: 0; /* prevents overflow of long Kannada text */
+}
+
+.km-page-banner-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* On mobile, let banner buttons fill width */
+@media (max-width: 540px) {
+  .km-page-banner-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .km-page-banner-actions {
+    width: 100%;
+  }
+
+  .km-page-banner-actions a,
+  .km-page-banner-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* Location badge in Farmland banner: allow wrap on small screens */
+.km-farmland-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+/* Product card action row: stack on very small screens */
+@media (max-width: 400px) {
+  .km-buy-card-actions {
+    flex-direction: column;
+  }
+
+  .km-buy-card-actions a {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+/* Farmland inquiry form action row */
+@media (max-width: 400px) {
+  .km-farmland-form-actions {
+    flex-direction: column;
+  }
+
+  .km-farmland-form-actions a,
+  .km-farmland-form-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+}
