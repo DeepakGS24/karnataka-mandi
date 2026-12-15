@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabaseClient';
+import PriceTrendChart from './PriceTrendChart';
 
 const KANNADA_CROPS = {
   coconut: 'ತೆಂಗಿನಕಾಯಿ (Coconut)',
@@ -68,19 +69,36 @@ const KEY_CROPS = [
 ];
 
 export default function App() {
-  const [activePage, setActivePage] = useState('DASHBOARD'); // 'DASHBOARD' | 'RATES' | 'MARKETS'
+  const [activePage, setActivePage] = useState('DASHBOARD'); // 'DASHBOARD' | 'RATES' | 'MARKETS' | 'TRENDS'
   const [navOpen, setNavOpen] = useState(false);
   const [selectedChartCrop, setSelectedChartCrop] = useState('COCONUT');
   const [prices, setPrices] = useState([]);
   const [markets, setMarkets] = useState([]);
   const [marketsSearch, setMarketsSearch] = useState('');
-  const [marketsView, setMarketsView] = useState('LIST'); // 'CARD' | 'LIST'
+  // Default: CARD on mobile (≤768px), LIST on desktop
+  const [marketsView, setMarketsView] = useState(
+    () => (typeof window !== 'undefined' && window.innerWidth <= 768) ? 'CARD' : 'LIST'
+  );
+
+  // Keep in sync when the window is resized across the mobile breakpoint
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const handler = (e) => setMarketsView(e.matches ? 'CARD' : 'LIST');
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
   const [loading, setLoading] = useState(true);
   const [unit, setUnit] = useState('QUINTAL'); // 'QUINTAL' | 'KG'
   const [lang, setLang] = useState('EN'); // 'EN' | 'KN'
   const [category, setCategory] = useState('ALL');
   const [district, setDistrict] = useState('ALL');
   const [search, setSearch] = useState('');
+
+  // Trends page state
+  const [trendCrop, setTrendCrop] = useState('Coconut');
+  const [trendDistrict, setTrendDistrict] = useState('ALL');
+  const [trendRows, setTrendRows] = useState([]);
+  const [trendLoading, setTrendLoading] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -102,6 +120,54 @@ export default function App() {
     }
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (activePage !== 'TRENDS') return;
+
+    let cancelled = false;
+    async function loadTrendHistory() {
+      setTrendLoading(true);
+      let query = supabase
+        .from('mandi_prices')
+        .select('price_date, district, market, commodity, variety, min_price, modal_price, max_price')
+        .order('price_date', { ascending: true })
+        .limit(3000);
+
+      if (trendCrop === 'Coconut') {
+        query = query.ilike('commodity', '%Coconut%').not('commodity', 'ilike', '%Copra%');
+      } else if (trendCrop === 'Copra') {
+        query = query.ilike('commodity', '%Copra%');
+      } else if (trendCrop === 'Arecanut') {
+        query = query.or('commodity.ilike.%Areca%,commodity.ilike.%Betel%');
+      } else if (trendCrop === 'Banana') {
+        query = query.ilike('commodity', '%Banana%');
+      } else {
+        query = query.eq('commodity', trendCrop);
+      }
+
+      if (trendDistrict !== 'ALL') {
+        query = query.eq('district', trendDistrict);
+      }
+
+      // Always last 7 days
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 7);
+      query = query.gte('price_date', cutoff.toISOString().slice(0, 10));
+
+      const { data, error } = await query;
+      if (!cancelled) {
+        if (!error && data) {
+          setTrendRows(data);
+        } else {
+          setTrendRows([]);
+        }
+        setTrendLoading(false);
+      }
+    }
+
+    loadTrendHistory();
+    return () => { cancelled = true; };
+  }, [activePage, trendCrop, trendDistrict]);
 
   const districts = useMemo(() => {
     const unique = Array.from(new Set(prices.map((p) => p.district))).sort();
@@ -168,8 +234,50 @@ export default function App() {
     return cropSummaries.find((c) => c.id === selectedChartCrop) || cropSummaries[0];
   }, [cropSummaries, selectedChartCrop]);
 
+  // Aggregate raw trend rows into one point per date for the chart
+  const trendData = useMemo(() => {
+    if (trendRows.length === 0) return [];
+    const byDate = {};
+    for (const r of trendRows) {
+      if (!byDate[r.price_date]) {
+        byDate[r.price_date] = { sum: 0, count: 0, min: Infinity, max: -Infinity, topMarket: '', topModal: 0 };
+      }
+      const d = byDate[r.price_date];
+      d.sum += Number(r.modal_price);
+      d.count += 1;
+      d.min = Math.min(d.min, Number(r.min_price));
+      d.max = Math.max(d.max, Number(r.max_price));
+      if (Number(r.modal_price) > d.topModal) {
+        d.topModal = Number(r.modal_price);
+        d.topMarket = r.market;
+      }
+    }
+    return Object.entries(byDate)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, d]) => ({
+        date,
+        avgModal: Math.round(d.sum / d.count),
+        minPrice: d.min === Infinity ? 0 : d.min,
+        maxPrice: d.max === -Infinity ? 0 : d.max,
+        topMarket: d.topMarket,
+        count: d.count,
+      }));
+  }, [trendRows]);
+
+  // Unique crop names from prices for the "other crops" dropdown
+  const allCropNames = useMemo(() => {
+    const fixed = ['Coconut', 'Copra', 'Arecanut', 'Banana'];
+    const others = Array.from(new Set(prices.map((p) => p.commodity)))
+      .filter((c) => !fixed.some((f) => c.toLowerCase().includes(f.toLowerCase())))
+      .sort();
+    return [...fixed, ...others];
+  }, [prices]);
+
   const filtered = useMemo(() => {
     return prices.filter((row) => {
+      // Live Rates shows only the latest auction date
+      if (row.price_date !== latestDate) return false;
+
       const crop = row.commodity.toLowerCase();
 
       if (category === 'COCONUT' && !crop.includes('coconut') && !crop.includes('copra')) {
@@ -201,7 +309,7 @@ export default function App() {
 
       return true;
     });
-  }, [prices, category, district, search]);
+  }, [prices, latestDate, category, district, search]);
 
   const handleHeaderSearch = (value) => {
     setSearch(value);
@@ -374,6 +482,16 @@ export default function App() {
               >
                 {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'}
               </button>
+
+              <button
+                onClick={() => {
+                  setActivePage('TRENDS');
+                  setNavOpen(false);
+                }}
+                className={`km-inline-link ${activePage === 'TRENDS' ? 'km-inline-link-active' : ''}`}
+              >
+                {lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Trends'}
+              </button>
             </nav>
           </div>
 
@@ -425,6 +543,8 @@ export default function App() {
                 ? lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'
                 : activePage === 'MARKETS'
                 ? lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'
+                : activePage === 'TRENDS'
+                ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Price Trends'
                 : lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Mandi Rates'}
             </span>
           </div>
@@ -435,6 +555,8 @@ export default function App() {
               ? lang === 'KN' ? 'ಪ್ರಮುಖ ಬೆಳೆಗಳ ದರ ಅವಲೋಕನ' : 'Key Commodity Prices — Karnataka Wholesale Market'
               : activePage === 'MARKETS'
               ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆಗಳು' : 'Karnataka Wholesale Markets'
+              : activePage === 'TRENDS'
+              ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ ವಿಶ್ಲೇಷಣೆ' : 'Price Trend Analysis'
               : lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Karnataka Wholesale Market — Live Commodity Rates'}
           </h1>
           <p className="km-hero-subtitle" style={{ margin: '0.5rem 0 0', color: '#f3e8ff', fontSize: '1rem', maxWidth: 740, lineHeight: 1.5 }}>
@@ -446,6 +568,10 @@ export default function App() {
               ? lang === 'KN'
                 ? 'ಕರ್ನಾಟಕದ ಸಕ್ರಿಯ APMC ಮಾರುಕಟ್ಟೆಗಳ ಪಟ್ಟಿ — ಜಿಲ್ಲೆ, ಬೆಳೆ ಮತ್ತು ಇತ್ತೀಚಿನ ಹರಾಜು ದಿನಾಂಕ'
                 : `Directory of active APMC wholesale markets across Karnataka — ${markets.length} markets across ${new Set(markets.map(m => m.district)).size} districts.`
+              : activePage === 'TRENDS'
+              ? lang === 'KN'
+                ? 'ದಿನಾಂಕದ ಮೂಲಕ ಸರಾಸರಿ ಮಾದರಿ ದರ, ಕನಿಷ್ಠ ಮತ್ತು ಗರಿಷ್ಠ ದರಗಳ ಪ್ರವೃತ್ತಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ'
+                : 'Track average modal rates, daily price ranges, and top-performing APMC markets over time for any commodity.'
               : lang === 'KN'
                 ? 'ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ, ಬಾಳೆಹಣ್ಣು ಮತ್ತು ತರಕಾರಿಗಳ ದೈನಂದಿನ APMC ದರಗಳು'
                 : 'Current daily prices of various commodities from wholesale markets (mandis) across all Karnataka districts — minimum, modal, and maximum auction rates.'}
@@ -968,11 +1094,11 @@ export default function App() {
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           {/* Toolbar: search + result count + view toggle */}
           <div
-            className="km-card"
+            className="km-card km-markets-toolbar"
             style={{ marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}
           >
             {/* Search input */}
-            <div style={{ flex: 1, minWidth: 220, position: 'relative' }}>
+            <div style={{ flex: 1, minWidth: 200, position: 'relative' }}>
               <input
                 type="text"
                 className="km-input"
@@ -990,63 +1116,64 @@ export default function App() {
               </svg>
             </div>
 
-            {/* Result count */}
-            <div style={{ fontSize: '0.85rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
-              {loading ? 'Loading…' : (() => {
-                const q = marketsSearch.toLowerCase().trim();
-                const count = q
-                  ? markets.filter(m => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q)).length
-                  : markets.length;
-                return `${count} market${count !== 1 ? 's' : ''}`;
-              })()}
-            </div>
+            {/* Result count + toggle grouped for mobile */}
+            <div className="km-markets-toolbar-right" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
+              {/* Result count */}
+              <div style={{ fontSize: '0.85rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
+                {loading ? 'Loading…' : (() => {
+                  const q = marketsSearch.toLowerCase().trim();
+                  const count = q
+                    ? markets.filter(m => m.market.toLowerCase().includes(q) || m.district.toLowerCase().includes(q)).length
+                    : markets.length;
+                  return `${count} market${count !== 1 ? 's' : ''}`;
+                })()}
+              </div>
 
-            {/* Card / List toggle */}
-            <div style={{
-              display: 'flex', borderRadius: 6, border: '1.5px solid #e5e7eb',
-              overflow: 'hidden', flexShrink: 0,
-            }}>
-              <button
-                onClick={() => setMarketsView('CARD')}
-                title="Card view"
-                style={{
-                  padding: '0.38rem 0.7rem', border: 'none', cursor: 'pointer',
-                  display: 'flex', alignItems: 'center', gap: '0.35rem',
-                  fontSize: '0.82rem', fontWeight: 600,
-                  backgroundColor: marketsView === 'CARD' ? '#42145f' : '#ffffff',
-                  color: marketsView === 'CARD' ? '#ffffff' : '#6b7280',
-                  transition: 'background-color 0.15s ease, color 0.15s ease',
-                }}
-              >
-                {/* Grid icon */}
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                  <rect x="1" y="1" width="6" height="6" rx="1" />
-                  <rect x="9" y="1" width="6" height="6" rx="1" />
-                  <rect x="1" y="9" width="6" height="6" rx="1" />
-                  <rect x="9" y="9" width="6" height="6" rx="1" />
-                </svg>
-                Cards
-              </button>
-              <button
-                onClick={() => setMarketsView('LIST')}
-                title="List view"
-                style={{
-                  padding: '0.38rem 0.7rem', border: 'none', borderLeft: '1.5px solid #e5e7eb',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
-                  fontSize: '0.82rem', fontWeight: 600,
-                  backgroundColor: marketsView === 'LIST' ? '#42145f' : '#ffffff',
-                  color: marketsView === 'LIST' ? '#ffffff' : '#6b7280',
-                  transition: 'background-color 0.15s ease, color 0.15s ease',
-                }}
-              >
-                {/* List icon */}
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                  <rect x="1" y="2" width="14" height="2" rx="1" />
-                  <rect x="1" y="7" width="14" height="2" rx="1" />
-                  <rect x="1" y="12" width="14" height="2" rx="1" />
-                </svg>
-                List
-              </button>
+              {/* Card / List toggle */}
+              <div style={{
+                display: 'flex', borderRadius: 6, border: '1.5px solid #e5e7eb',
+                overflow: 'hidden', flexShrink: 0,
+              }}>
+                <button
+                  onClick={() => setMarketsView('CARD')}
+                  title="Card view"
+                  style={{
+                    padding: '0.38rem 0.7rem', border: 'none', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', gap: '0.35rem',
+                    fontSize: '0.82rem', fontWeight: 600,
+                    backgroundColor: marketsView === 'CARD' ? '#42145f' : '#ffffff',
+                    color: marketsView === 'CARD' ? '#ffffff' : '#6b7280',
+                    transition: 'background-color 0.15s ease, color 0.15s ease',
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                    <rect x="1" y="1" width="6" height="6" rx="1" />
+                    <rect x="9" y="1" width="6" height="6" rx="1" />
+                    <rect x="1" y="9" width="6" height="6" rx="1" />
+                    <rect x="9" y="9" width="6" height="6" rx="1" />
+                  </svg>
+                  Cards
+                </button>
+                <button
+                  onClick={() => setMarketsView('LIST')}
+                  title="List view"
+                  style={{
+                    padding: '0.38rem 0.7rem', border: 'none', borderLeft: '1.5px solid #e5e7eb',
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.35rem',
+                    fontSize: '0.82rem', fontWeight: 600,
+                    backgroundColor: marketsView === 'LIST' ? '#42145f' : '#ffffff',
+                    color: marketsView === 'LIST' ? '#ffffff' : '#6b7280',
+                    transition: 'background-color 0.15s ease, color 0.15s ease',
+                  }}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                    <rect x="1" y="2" width="14" height="2" rx="1" />
+                    <rect x="1" y="7" width="14" height="2" rx="1" />
+                    <rect x="1" y="12" width="14" height="2" rx="1" />
+                  </svg>
+                  List
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1173,23 +1300,29 @@ export default function App() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
                   <thead>
                     <tr style={{ backgroundColor: '#f9fafb', borderBottom: '2px solid #e5e7eb', textAlign: 'left' }}>
-                      <th style={thStyle}>#</th>
+                      <th style={thStyle} className="km-markets-list-num">#</th>
                       <th style={thStyle}>{lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ' : 'Market'}</th>
                       <th style={thStyle}>{lang === 'KN' ? 'ಜಿಲ್ಲೆ' : 'District'}</th>
                       <th style={thStyle} className="km-markets-list-commodities">{lang === 'KN' ? 'ಬೆಳೆಗಳು' : 'Commodities'}</th>
-                      <th style={thStyle}>{lang === 'KN' ? 'ಇತ್ತೀಚಿನ ಹರಾಜು' : 'Last Auction'}</th>
+                      <th style={thStyle} className="km-markets-list-date">{lang === 'KN' ? 'ಇತ್ತೀಚಿನ ಹರಾಜು' : 'Last Auction'}</th>
                       <th style={thStyle}></th>
                     </tr>
                   </thead>
                   <tbody>
                     {filtered.map((m, idx) => (
                       <tr key={`${m.district}|${m.market}`} className="km-row">
-                        <td style={{ ...tdStyle, color: '#9ca3af', fontSize: '0.8rem', width: 40 }}>{idx + 1}</td>
+                        <td style={{ ...tdStyle, color: '#9ca3af', fontSize: '0.8rem', width: 40 }} className="km-markets-list-num">{idx + 1}</td>
                         <td style={tdStyle}>
                           <div style={{ fontWeight: 600, color: '#111827' }}>{m.market}</div>
                           <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: '0.1rem' }}>
                             {m.market_type || 'APMC'}
                           </div>
+                          {/* Show date inline on mobile when the date column is hidden */}
+                          {m.last_auction_date && (
+                            <div className="km-markets-date-inline" style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600, marginTop: '0.15rem' }}>
+                              {m.last_auction_date}
+                            </div>
+                          )}
                         </td>
                         <td style={tdStyle}>
                           <span style={{
@@ -1215,7 +1348,7 @@ export default function App() {
                             )}
                           </div>
                         </td>
-                        <td style={tdStyle}>
+                        <td style={tdStyle} className="km-markets-list-date">
                           {m.last_auction_date ? (
                             <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#16a34a' }}>
                               {m.last_auction_date}
@@ -1234,6 +1367,127 @@ export default function App() {
               </div>
             );
           })()}
+        </main>
+      )}
+
+      {/* ===================== VIEW 4: PRICE TRENDS ===================== */}
+      {activePage === 'TRENDS' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+
+          {/* Controls card */}
+          <div className="km-card" style={{ marginBottom: '1.25rem' }}>
+            <div className="km-trends-controls">
+
+              {/* Crop selector */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: '2 1 200px' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#42145f', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {lang === 'KN' ? 'ಬೆಳೆ ಆಯ್ಕೆ' : 'Commodity'}
+                </label>
+                <select
+                  className="km-input"
+                  value={trendCrop}
+                  onChange={(e) => setTrendCrop(e.target.value)}
+                >
+                  {['Coconut', 'Copra', 'Arecanut', 'Banana'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                  {allCropNames.filter(c => !['Coconut','Copra','Arecanut','Banana'].includes(c)).map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* District filter */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', flex: '2 1 180px' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#42145f', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  {lang === 'KN' ? 'ಜಿಲ್ಲೆ' : 'District'}
+                </label>
+                <select
+                  className="km-input"
+                  value={trendDistrict}
+                  onChange={(e) => setTrendDistrict(e.target.value)}
+                >
+                  {districts.map((d) => (
+                    <option key={d} value={d}>
+                      {d === 'ALL' ? (lang === 'KN' ? 'ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು' : 'All Districts') : d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Chart card */}
+          <div className="km-card">
+            {trendLoading ? (
+              <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#6b7280' }}>
+                {lang === 'KN' ? 'ದರ ಇತಿಹಾಸ ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : `Loading price history for ${trendCrop}…`}
+              </div>
+            ) : (
+              <>
+                {/* Chart header */}
+                <div className="km-trends-chart-header">
+                  <div>
+                    <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#1f2937' }}>
+                      {lang === 'KN' ? `${trendCrop} — ಬೆಲೆ ಪ್ರವೃತ್ತಿ` : `${trendCrop} — Price Trend`}
+                    </h2>
+                    <div style={{ fontSize: '0.8rem', color: '#6b7280', marginTop: '0.1rem' }}>
+                      {trendDistrict === 'ALL'
+                        ? lang === 'KN' ? 'ಎಲ್ಲಾ ಕರ್ನಾಟಕ ಜಿಲ್ಲೆಗಳ ಸರಾಸರಿ' : 'Karnataka-wide average across all reporting APMCs'
+                        : `${trendDistrict} ${lang === 'KN' ? 'ಜಿಲ್ಲೆ' : 'District'}`}
+                      {' · '}
+                      {unit === 'KG' ? '₹ / Kg' : '₹ / Quintal'}
+                      {trendData.length > 0 && ` · ${lang === 'KN' ? 'ಕಳೆದ 7 ದಿನಗಳು' : 'Last 7 days'} (${trendData.length} ${lang === 'KN' ? 'ದಿನಗಳ ದತ್ತಾಂಶ' : 'auction dates'})`}
+                    </div>
+                  </div>
+                  {trendData.length > 1 && (() => {
+                    const first = trendData[0].avgModal;
+                    const last  = trendData[trendData.length - 1].avgModal;
+                    const pct   = (((last - first) / first) * 100).toFixed(1);
+                    const up    = last >= first;
+                    return (
+                      <span style={{
+                        fontSize: '0.85rem', fontWeight: 700,
+                        color: up ? '#16a34a' : '#dc2626',
+                        backgroundColor: up ? '#dcfce7' : '#fee2e2',
+                        padding: '0.25rem 0.75rem', borderRadius: 999,
+                      }}>
+                        {up ? '▲' : '▼'} {Math.abs(pct)}%
+                        <span style={{ fontSize: '0.72rem', fontWeight: 500, marginLeft: '0.3rem' }}>
+                          {lang === 'KN' ? 'ಅವಧಿಯಲ್ಲಿ' : 'over period'}
+                        </span>
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                <PriceTrendChart
+                  data={trendData}
+                  unit={unit}
+                  lang={lang}
+                  cropLabel={trendCrop}
+                />
+              </>
+            )}
+          </div>
+
+          {/* Quick-switch crop chips */}
+          <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', color: '#6b7280', marginRight: '0.25rem' }}>
+              {lang === 'KN' ? 'ಇನ್ನೊಂದು ಬೆಳೆ:' : 'Quick switch:'}
+            </span>
+            {['Coconut', 'Copra', 'Arecanut', 'Banana'].map((c) => (
+              <button
+                key={c}
+                onClick={() => setTrendCrop(c)}
+                className={`km-pill ${trendCrop === c ? 'km-pill-active' : ''}`}
+                style={{ fontSize: '0.82rem', padding: '0.32rem 0.9rem' }}
+              >
+                {lang === 'KN' ? (KANNADA_CROPS[c.toLowerCase()]?.split(' ')[0] || c) : c}
+              </button>
+            ))}
+          </div>
+
         </main>
       )}
 

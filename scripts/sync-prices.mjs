@@ -131,6 +131,23 @@ async function syncKarnatakaPrices() {
   }
 
   console.log(`Updated ${marketsToUpsert.length} Karnataka wholesale markets in Supabase.`);
+
+  // Prune mandi_prices rows older than 8 days to stay within storage limits
+  const pruneDate = new Date();
+  pruneDate.setDate(pruneDate.getDate() - 8);
+  const pruneCutoff = pruneDate.toISOString().slice(0, 10);
+
+  const { error: pruneError, count: pruneCount } = await supabase
+    .from('mandi_prices')
+    .delete({ count: 'exact' })
+    .lt('price_date', pruneCutoff);
+
+  if (pruneError) {
+    // Non-fatal: log but don't abort
+    console.warn(`Warning: Failed to prune old price rows: ${pruneError.message}`);
+  } else {
+    console.log(`Pruned ${pruneCount ?? 0} price rows older than ${pruneCutoff}.`);
+  }
 }
 
 syncKarnatakaPrices().catch((err) => {

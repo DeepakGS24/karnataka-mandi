@@ -540,9 +540,84 @@ body {
   }
 }
 
-/* Markets list view: hide commodities column on small screens */
+/* ── Markets page ── */
+
+/* Toolbar: on narrow screens stack search above count+toggle */
+@media (max-width: 540px) {
+  .km-markets-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .km-markets-toolbar-right {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
+
+/* Hide # column in list view on narrow screens */
 @media (max-width: 640px) {
-  .km-markets-list-commodities {
+  .km-markets-list-num {
     display: none;
+  }
+  /* Also hide Last Auction label — show inline with market name on small screens */
+  .km-markets-list-date {
+    display: none;
+  }
+}
+
+/* ── Trends page ── */
+
+/* Controls: stack the two selects on mobile */
+.km-trends-controls {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+@media (max-width: 540px) {
+  .km-trends-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .km-trends-controls > div {
+    flex: unset !important;
+    width: 100%;
+  }
+}
+
+/* Chart header: stack badge below title on mobile */
+.km-trends-chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Readout bar in PriceTrendChart: stack values vertically on small screens */
+@media (max-width: 480px) {
+  .km-trend-readout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .km-trend-readout-values {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Show inline date in market name cell only when date column is hidden */
+.km-markets-date-inline {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .km-markets-date-inline {
+    display: block;
   }
 }
