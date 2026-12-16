@@ -3,6 +3,9 @@ import { supabase } from './supabaseClient';
 import PriceTrendChart from './PriceTrendChart';
 import BuyFarmProduce from './BuyFarmProduce';
 import BuyFarmland from './BuyFarmland';
+import SubsidiesHub from './SubsidiesHub';
+import FarmerGuides from './FarmerGuides';
+import LegalPages from './LegalPages';
 
 const KANNADA_CROPS = {
   coconut: 'ತೆಂಗಿನಕಾಯಿ (Coconut)',
@@ -70,26 +73,114 @@ const KEY_CROPS = [
   },
 ];
 
-// Maps page id <-> URL hash fragment
-const PAGE_HASH = {
-  DASHBOARD: '',
-  RATES:     'rates',
-  MARKETS:   'markets',
-  TRENDS:    'trends',
-  BUY:       'buy',
-  FARMLAND:  'farmland',
+// Clean path routing map for SEO & AdSense crawlability
+const PAGE_PATH = {
+  DASHBOARD:  '/',
+  RATES:      '/rates',
+  MARKETS:    '/markets',
+  TRENDS:     '/trends',
+  SCHEMES:    '/schemes',
+  GUIDES:     '/guides',
+  BUY:        '/buy',
+  FARMLAND:   '/farmland',
+  ABOUT:      '/about',
+  CONTACT:    '/contact',
+  PRIVACY:    '/privacy',
+  DISCLAIMER: '/disclaimer',
 };
 
-const HASH_PAGE = Object.fromEntries(
-  Object.entries(PAGE_HASH).map(([k, v]) => [v, k])
+const PATH_PAGE = Object.fromEntries(
+  Object.entries(PAGE_PATH).map(([k, v]) => [v, k])
 );
 
+const LEGACY_HASH_PAGE = {
+  rates:      'RATES',
+  markets:    'MARKETS',
+  trends:     'TRENDS',
+  schemes:    'SCHEMES',
+  guides:     'GUIDES',
+  buy:        'BUY',
+  farmland:   'FARMLAND',
+  about:      'ABOUT',
+  contact:    'CONTACT',
+  privacy:    'PRIVACY',
+  disclaimer: 'DISCLAIMER',
+};
+
+const SEO_META = {
+  DASHBOARD: {
+    title: 'Karnataka Mandi — Live APMC Wholesale Market Prices (Coconut, Copra, Arecanut, Banana)',
+    description:
+      'Daily live APMC wholesale market rates across Karnataka for Coconut, Copra, Arecanut, Banana, and vegetables in English and Kannada.',
+  },
+  RATES: {
+    title: 'Live APMC Mandi Rates in Karnataka Today | Karnataka Mandi',
+    description:
+      'Filter today’s Karnataka APMC auction rates by district, market, and crop with instant ₹/Quintal and ₹/Kg conversion.',
+  },
+  MARKETS: {
+    title: 'Karnataka Wholesale Markets (APMC) Directory | Karnataka Mandi',
+    description:
+      'Complete directory of active APMC wholesale markets across Karnataka districts with traded commodities and auction dates.',
+  },
+  TRENDS: {
+    title: '7-Day APMC Commodity Price Trends in Karnataka | Karnataka Mandi',
+    description:
+      'Track 7-day average modal rates, daily price ranges, and top-performing APMC yards for Coconut, Copra, Arecanut, and Banana.',
+  },
+  SCHEMES: {
+    title: 'Karnataka & Central Govt Farm Subsidies & Schemes | Karnataka Mandi',
+    description:
+      'Eligibility, required FRUITS ID documents, and official portals for Krishi Bhagya, PMKSY drip irrigation, PM-KUSUM solar pumps, and 0% crop loans.',
+  },
+  GUIDES: {
+    title: 'Karnataka Farmer Guides: APMC E-Tender, Copra Grading & FRUITS ID | Karnataka Mandi',
+    description:
+      'Educational guides in English and Kannada on APMC modal pricing, Tiptur copra grading, arecanut varieties, mandi deductions, and FRUITS ID.',
+  },
+  BUY: {
+    title: 'Buy Fresh Farm Produce Direct from DGS FarmVille | Karnataka Mandi',
+    description:
+      'Direct farm-to-buyer wholesale and retail orders for Coconut, Copra, Arecanut, and Banana from DGS FarmVille in Karnataka.',
+  },
+  FARMLAND: {
+    title: 'Managed Farmland Near Gulur, Tumkur District | Karnataka Mandi',
+    description:
+      'Own natural, chemical-free managed farmland near Gulur, Tumkur District with complete cultivation and zero maintenance charges.',
+  },
+  ABOUT: {
+    title: 'About Us | Karnataka Mandi (karnatakamandi.com)',
+    description:
+      'Learn about Karnataka Mandi’s mission to bring transparent APMC auction prices, scheme guides, and rural market intelligence to Karnataka farmers.',
+  },
+  CONTACT: {
+    title: 'Contact Us | Karnataka Mandi',
+    description:
+      'Contact Karnataka Mandi for APMC rate corrections, scheme updates, DGS FarmVille orders, or Gulur Managed Farmland site visits.',
+  },
+  PRIVACY: {
+    title: 'Privacy Policy | Karnataka Mandi',
+    description:
+      'Privacy Policy explaining data handling, Cloudflare security, Supabase infrastructure, and Google AdSense cookie disclosures on karnatakamandi.com.',
+  },
+  DISCLAIMER: {
+    title: 'APMC Data & Government Schemes Disclaimer | Karnataka Mandi',
+    description:
+      'Official disclaimer regarding indicative data.gov.in / Agmarknet APMC auction prices and Karnataka government scheme summaries.',
+  },
+};
+
+function resolvePageFromLocation() {
+  if (typeof window === 'undefined') return 'DASHBOARD';
+  const rawPath = window.location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  if (PATH_PAGE[rawPath]) return PATH_PAGE[rawPath];
+  const rawHash = window.location.hash.replace('#', '').replace(/^\/+/, '').toLowerCase();
+  if (LEGACY_HASH_PAGE[rawHash]) return LEGACY_HASH_PAGE[rawHash];
+  return 'DASHBOARD';
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState(() => {
-    if (typeof window === 'undefined') return 'DASHBOARD';
-    const hash = window.location.hash.replace('#', '').replace(/^\//, '').toLowerCase();
-    return HASH_PAGE[hash] || 'DASHBOARD';
-  });
+  const [activePage, setActivePage] = useState(resolvePageFromLocation);
   const [navOpen, setNavOpen] = useState(false);
   const [selectedChartCrop, setSelectedChartCrop] = useState('COCONUT');
   const [prices, setPrices] = useState([]);
@@ -121,32 +212,61 @@ export default function App() {
   const [trendRows, setTrendRows] = useState([]);
   const [trendLoading, setTrendLoading] = useState(false);
 
-  // Sync browser back/forward buttons and manual URL hash edits
+  // Sync browser back/forward buttons and upgrade legacy #hash URLs to clean paths
   useEffect(() => {
-    const readHash = () => {
-      const hash = window.location.hash.replace('#', '').replace(/^\//, '').toLowerCase();
-      const page = HASH_PAGE[hash] || 'DASHBOARD';
-      setActivePage(page);
+    const initialPage = resolvePageFromLocation();
+    const cleanPath = PAGE_PATH[initialPage] || '/';
+    if (window.location.hash && LEGACY_HASH_PAGE[window.location.hash.replace('#', '').replace(/^\/+/, '').toLowerCase()]) {
+      window.history.replaceState(null, '', cleanPath);
+    }
+
+    const handlePopState = () => {
+      setActivePage(resolvePageFromLocation());
     };
-    window.addEventListener('popstate', readHash);
-    window.addEventListener('hashchange', readHash);
-    return () => {
-      window.removeEventListener('popstate', readHash);
-      window.removeEventListener('hashchange', readHash);
-    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // navigate() — sets page state AND updates the shareable URL hash
+  // Update document title, meta description, and canonical URL per page for SEO
+  useEffect(() => {
+    const meta = SEO_META[activePage] || SEO_META.DASHBOARD;
+    document.title = meta.title;
+
+    let descTag = document.querySelector('meta[name="description"]');
+    if (!descTag) {
+      descTag = document.createElement('meta');
+      descTag.setAttribute('name', 'description');
+      document.head.appendChild(descTag);
+    }
+    descTag.setAttribute('content', meta.description);
+
+    const canonicalUrl = `[https://karnatakamandi.com](https://karnatakamandi.com)${PAGE_PATH[activePage] || '/'}`;
+    let canonicalTag = document.querySelector('link[rel="canonical"]');
+    if (!canonicalTag) {
+      canonicalTag = document.createElement('link');
+      canonicalTag.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalTag);
+    }
+    canonicalTag.setAttribute('href', canonicalUrl);
+  }, [activePage]);
+
+  // navigate() — sets page state AND pushes clean HTML5 path URL
   const navigate = (page, extraFn) => {
-    const hash = PAGE_HASH[page] ?? '';
-    const targetHash = hash ? `#${hash}` : '';
-    const targetUrl = hash ? `#${hash}` : window.location.pathname + window.location.search;
-    if (window.location.hash !== targetHash) {
-      window.history.pushState(null, '', targetUrl);
+    const targetPath = PAGE_PATH[page] || '/';
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState(null, '', targetPath);
     }
     setActivePage(page);
     extraFn?.();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Intercept normal left-clicks on crawlable <a href="/..."> links while allowing new-tab clicks
+  const handleNavLinkClick = (e, page, extraFn) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    setNavOpen(false);
+    navigate(page, extraFn);
   };
 
   useEffect(() => {
@@ -363,17 +483,12 @@ export default function App() {
   const handleHeaderSearch = (value) => {
     setSearch(value);
     if (value.trim() !== '' && activePage !== 'RATES') {
+      if (window.location.pathname !== '/rates') {
+        window.history.replaceState(null, '', '/rates');
+      }
       setCategory('ALL');
       setActivePage('RATES');
     }
-  };
-
-  const openCategoryTab = (catId) => {
-    setSearch('');
-    setDistrict('ALL');
-    setCategory(catId);
-    setNavOpen(false);
-    navigate('RATES');
   };
 
   const navigateFromFooter = (page, cat = 'ALL') => {
@@ -402,7 +517,7 @@ export default function App() {
       `Range: ${formatRate(row.min_price)} – ${formatRate(row.max_price)}`,
     ].join('\n');
 
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    window.open(`[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(text)}`, '_blank');
   };
 
   const shareDashboardSummary = () => {
@@ -415,7 +530,7 @@ export default function App() {
         );
       }
     });
-    window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+    window.open(`[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(lines.join('\n'))}`, '_blank');
   };
 
   return (
@@ -475,9 +590,10 @@ export default function App() {
           {/* Left: Brand Emblem + Inline Menu Items */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.75rem', flexWrap: 'wrap', flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-              <div
-                onClick={() => { navigate('DASHBOARD'); setNavOpen(false); }}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer' }}
+              <a
+                href="/"
+                onClick={(e) => handleNavLinkClick(e, 'DASHBOARD')}
+                style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', textDecoration: 'none' }}
               >
                 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
                   <rect x="2" y="14" width="10" height="10" rx="2" fill="#e9d8fd" />
@@ -487,7 +603,7 @@ export default function App() {
                 <span style={{ fontWeight: 700, fontSize: '1.2rem', color: '#ffffff', letterSpacing: '-0.01em' }}>
                   {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Karnataka Wholesale Market'}
                 </span>
-              </div>
+              </a>
 
               {/* Hamburger button — only visible on mobile via CSS */}
               <button
@@ -499,68 +615,79 @@ export default function App() {
               </button>
             </div>
 
-            {/* Inline Navigation Links */}
+            {/* Crawlable Inline Navigation Links */}
             <nav className={`km-inline-nav${navOpen ? ' km-nav-open' : ''}`} aria-label="Primary Navigation">
-              <button
-                onClick={() => { navigate('DASHBOARD'); setNavOpen(false); }}
+              <a
+                href="/"
+                onClick={(e) => handleNavLinkClick(e, 'DASHBOARD')}
                 className={`km-inline-link ${activePage === 'DASHBOARD' ? 'km-inline-link-active' : ''}`}
+                style={{ textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್' : 'Dashboard'}
-              </button>
+              </a>
 
-              <button
-                onClick={() => {
-                  setCategory('ALL');
-                  navigate('RATES');
-                  setNavOpen(false);
-                }}
+              <a
+                href="/rates"
+                onClick={(e) => handleNavLinkClick(e, 'RATES', () => setCategory('ALL'))}
                 className={`km-inline-link ${activePage === 'RATES' && category === 'ALL' ? 'km-inline-link-active' : ''}`}
+                style={{ textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Rates'}
-              </button>
+              </a>
 
-              <button
-                onClick={() => {
-                  setMarketsSearch('');
-                  navigate('MARKETS');
-                  setNavOpen(false);
-                }}
+              <a
+                href="/markets"
+                onClick={(e) => handleNavLinkClick(e, 'MARKETS', () => setMarketsSearch(''))}
                 className={`km-inline-link ${activePage === 'MARKETS' ? 'km-inline-link-active' : ''}`}
+                style={{ textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'}
-              </button>
+              </a>
 
-              <button
-                onClick={() => {
-                  navigate('TRENDS');
-                  setNavOpen(false);
-                }}
+              <a
+                href="/trends"
+                onClick={(e) => handleNavLinkClick(e, 'TRENDS')}
                 className={`km-inline-link ${activePage === 'TRENDS' ? 'km-inline-link-active' : ''}`}
+                style={{ textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Trends'}
-              </button>
+              </a>
 
-              <button
-                onClick={() => {
-                  navigate('BUY');
-                  setNavOpen(false);
-                }}
+              <a
+                href="/schemes"
+                onClick={(e) => handleNavLinkClick(e, 'SCHEMES')}
+                className={`km-inline-link ${activePage === 'SCHEMES' ? 'km-inline-link-active' : ''}`}
+                style={{ color: activePage === 'SCHEMES' ? '#ffffff' : '#fde68a', textDecoration: 'none' }}
+              >
+                {lang === 'KN' ? 'ಯೋಜನೆಗಳು' : 'Schemes'}
+              </a>
+
+              <a
+                href="/guides"
+                onClick={(e) => handleNavLinkClick(e, 'GUIDES')}
+                className={`km-inline-link ${activePage === 'GUIDES' ? 'km-inline-link-active' : ''}`}
+                style={{ textDecoration: 'none' }}
+              >
+                {lang === 'KN' ? 'ಮಾರ್ಗದರ್ಶಿ' : 'Guides'}
+              </a>
+
+              <a
+                href="/buy"
+                onClick={(e) => handleNavLinkClick(e, 'BUY')}
                 className={`km-inline-link ${activePage === 'BUY' ? 'km-inline-link-active' : ''}`}
-                style={{ color: activePage === 'BUY' ? '#ffffff' : '#86efac' }}
+                style={{ color: activePage === 'BUY' ? '#ffffff' : '#86efac', textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಖರೀದಿಸಿ' : 'Buy'}
-              </button>
+              </a>
 
-              <button
-                onClick={() => {
-                  navigate('FARMLAND');
-                  setNavOpen(false);
-                }}
+              <a
+                href="/farmland"
+                onClick={(e) => handleNavLinkClick(e, 'FARMLAND')}
                 className={`km-inline-link ${activePage === 'FARMLAND' ? 'km-inline-link-active' : ''}`}
-                style={{ color: activePage === 'FARMLAND' ? '#ffffff' : '#6ee7b7' }}
+                style={{ color: activePage === 'FARMLAND' ? '#ffffff' : '#6ee7b7', textDecoration: 'none' }}
               >
                 {lang === 'KN' ? 'ಕೃಷಿ ಭೂಮಿ' : 'Farmland'}
-              </button>
+              </a>
             </nav>
           </div>
 
@@ -600,12 +727,13 @@ export default function App() {
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           {/* Breadcrumbs */}
           <div style={{ fontSize: '0.84rem', color: '#e9d8fd', marginBottom: '0.85rem', fontWeight: 500 }}>
-            <span
-              onClick={() => navigate('DASHBOARD')}
-              style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}
+            <a
+              href="/"
+              onClick={(e) => handleNavLinkClick(e, 'DASHBOARD')}
+              style={{ color: '#e9d8fd', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}
             >
               {lang === 'KN' ? 'ಮುಖಪುಟ' : 'Home'}
-            </span>
+            </a>
             <span style={{ margin: '0 0.55rem', opacity: 0.75 }}>&gt;</span>
             <span style={{ color: '#ffffff', fontWeight: 600 }}>
               {activePage === 'DASHBOARD'
@@ -614,10 +742,22 @@ export default function App() {
                 ? lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆಗಳು' : 'Markets'
                 : activePage === 'TRENDS'
                 ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ' : 'Price Trends'
+                : activePage === 'SCHEMES'
+                ? lang === 'KN' ? 'ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು ಮತ್ತು ಸಹಾಯಧನ' : 'Govt Schemes & Subsidies'
+                : activePage === 'GUIDES'
+                ? lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ' : 'Farmer Guides'
                 : activePage === 'BUY'
                 ? lang === 'KN' ? 'ಖರೀದಿಸಿ' : 'Buy'
                 : activePage === 'FARMLAND'
                 ? lang === 'KN' ? 'ಕೃಷಿ ಭೂಮಿ' : 'Farmland'
+                : activePage === 'ABOUT'
+                ? lang === 'KN' ? 'ನಮ್ಮ ಬಗ್ಗೆ' : 'About Us'
+                : activePage === 'CONTACT'
+                ? lang === 'KN' ? 'ಸಂಪರ್ಕಿಸಿ' : 'Contact Us'
+                : activePage === 'PRIVACY'
+                ? lang === 'KN' ? 'ಗೌಪ್ಯತಾ ನೀತಿ' : 'Privacy Policy'
+                : activePage === 'DISCLAIMER'
+                ? lang === 'KN' ? 'ಹಕ್ಕುತ್ಯಾಗ (Disclaimer)' : 'APMC Data Disclaimer'
                 : lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Live Mandi Rates'}
             </span>
           </div>
@@ -630,10 +770,22 @@ export default function App() {
               ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆಗಳು' : 'Karnataka Wholesale Markets'
               : activePage === 'TRENDS'
               ? lang === 'KN' ? 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ ವಿಶ್ಲೇಷಣೆ' : 'Price Trend Analysis'
+              : activePage === 'SCHEMES'
+              ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ ಸರ್ಕಾರದ ಕೃಷಿ ಸಹಾಯಧನ ಯೋಜನೆಗಳು' : 'Karnataka & Central Govt Farm Subsidies & Schemes'
+              : activePage === 'GUIDES'
+              ? lang === 'KN' ? 'ಕೃಷಿ ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಮಾರ್ಗದರ್ಶಿ' : 'Karnataka Farmer Guides — APMC Pricing & Crop Insights'
               : activePage === 'BUY'
               ? lang === 'KN' ? 'ತಾಜಾ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಖರೀದಿಸಿ — DGS FarmVille' : 'Buy Fresh Farm Produce — DGS FarmVille'
               : activePage === 'FARMLAND'
               ? lang === 'KN' ? 'ಗೂಳೂರು, ತುಮಕೂರು ಜಿಲ್ಲೆಯ ಬಳಿ ನಿರ್ವಹಿತ ಕೃಷಿ ಭೂಮಿ (Managed Farmland)' : 'Managed Farmland Near Gulur, Tumkur District'
+              : activePage === 'ABOUT'
+              ? lang === 'KN' ? 'ನಮ್ಮ ಬಗ್ಗೆ — ಕರ್ನಾಟಕ ಮಂಡಿ' : 'About Us — Karnataka Wholesale Market'
+              : activePage === 'CONTACT'
+              ? lang === 'KN' ? 'ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಿ — ಕರ್ನಾಟಕ ಮಂಡಿ' : 'Contact Us — Karnataka Wholesale Market'
+              : activePage === 'PRIVACY'
+              ? lang === 'KN' ? 'ಗೌಪ್ಯತಾ ನೀತಿ (Privacy Policy)' : 'Privacy Policy — Karnataka Wholesale Market'
+              : activePage === 'DISCLAIMER'
+              ? lang === 'KN' ? 'APMC ದತ್ತಾಂಶ ಮತ್ತು ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಹಕ್ಕುತ್ಯಾಗ' : 'APMC Data & Government Schemes Disclaimer'
               : lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'Karnataka Wholesale Market — Live Commodity Rates'}
           </h1>
           <p className="km-hero-subtitle" style={{ margin: '0.5rem 0 0', color: '#f3e8ff', fontSize: '1rem', maxWidth: 740, lineHeight: 1.5 }}>
@@ -649,6 +801,14 @@ export default function App() {
               ? lang === 'KN'
                 ? 'ದಿನಾಂಕದ ಮೂಲಕ ಸರಾಸರಿ ಮಾದರಿ ದರ, ಕನಿಷ್ಠ ಮತ್ತು ಗರಿಷ್ಠ ದರಗಳ ಪ್ರವೃತ್ತಿ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ'
                 : 'Track average modal rates, daily price ranges, and top-performing APMC markets over time for any commodity.'
+              : activePage === 'SCHEMES'
+              ? lang === 'KN'
+                ? 'ಕೃಷಿ ಹೊಂಡ, ಹನಿ ನೀರಾವರಿ, ಸೋಲಾರ್ ಪಂಪ್, ಶೂನ್ಯ ಬಡ್ಡಿ ಬೆಳೆ ಸಾಲ ಮತ್ತು ಬೆಳೆ ವಿಮೆ ಯೋಜನೆಗಳ ಅರ್ಹತೆ ಮತ್ತು ದಾಖಲೆಗಳ ಮಾಹಿತಿ.'
+                : 'Explore Karnataka State and Central Government agricultural subsidies for farm ponds, drip irrigation, solar pumps, zero-interest crop loans, and horticulture.'
+              : activePage === 'GUIDES'
+              ? lang === 'KN'
+                ? 'APMC ಇ-ಟೆಂಡರ್ ದರ ವ್ಯವಸ್ಥೆ, ಕೊಬ್ಬರಿ ಮತ್ತು ಅಡಿಕೆ ಗ್ರೇಡಿಂಗ್, ಮಾರುಕಟ್ಟೆ ಶುಲ್ಕಗಳು ಮತ್ತು FRUITS ID ನೋಂದಣಿ ಕುರಿತು ಸಂಪೂರ್ಣ ಮಾಹಿತಿ.'
+                : 'In-depth articles explaining Karnataka APMC e-tender auctions, copra & arecanut grading, mandi fee rules, and FRUITS Farmer ID registration.'
               : activePage === 'BUY'
               ? lang === 'KN'
                 ? 'DGS FarmVille ನಿಂದ ನೇರ ತೋಟ-ಖರೀದಿದಾರ ಸಗಟು ಮತ್ತು ಚಿಲ್ಲರೆ ಆರ್ಡರ್. WhatsApp ಅಥವಾ ಫೋನ್ ಮೂಲಕ ಸಂಪರ್ಕಿಸಿ.'
@@ -657,6 +817,22 @@ export default function App() {
               ? lang === 'KN'
                 ? 'ಸ್ಥಿರ, ರಾಸಾಯನಿಕ ಮುಕ್ತ ಕೃಷಿ ಭೂಮಿ ಮಾಲೀಕತ್ವ — ಕೃಷಿ ಮತ್ತು ನಿರ್ವಹಣೆ ಸಂಪೂರ್ಣ ನಮ್ಮ ಜವಾಬ್ದಾರಿ.'
                 : 'Own natural, chemical-free farmland with complete end-to-end cultivation and maintenance handled for you.'
+              : activePage === 'ABOUT'
+              ? lang === 'KN'
+                ? 'ಕರ್ನಾಟಕದ ರೈತರು, ವ್ಯಾಪಾರಿಗಳು ಮತ್ತು ಖರೀದಿದಾರರಿಗಾಗಿ ದೈನಂದಿನ ಮಂಡಿ ದರಗಳು ಮತ್ತು ಕೃಷಿ ಮಾಹಿತಿ ವೇದಿಕೆ.'
+                : 'Empowering Karnataka farmers, wholesale traders, and agri-buyers with daily APMC rates and rural market intelligence.'
+              : activePage === 'CONTACT'
+              ? lang === 'KN'
+                ? 'ಮಾರುಕಟ್ಟೆ ದರಗಳ ಪ್ರತಿಕ್ರಿಯೆ, DGS FarmVille ಆರ್ಡರ್‌ಗಳು ಅಥವಾ ಗೂಳೂರು ಕೃಷಿ ಭೂಮಿ ಭೇಟಿಗಾಗಿ ಸಂಪರ್ಕಿಸಿ.'
+                : 'Reach out for mandi rate corrections, DGS FarmVille produce orders, or Gulur Managed Farmland inquiries.'
+              : activePage === 'PRIVACY'
+              ? lang === 'KN'
+                ? 'karnatakamandi.com ನಿಮ್ಮ ಮಾಹಿತಿಯನ್ನು ಹೇಗೆ ಸಂಗ್ರಹಿಸುತ್ತದೆ, ಬಳಸುತ್ತದೆ ಮತ್ತು ರಕ್ಷಿಸುತ್ತದೆ ಎಂಬುದರ ವಿವರ.'
+                : 'How Karnataka Mandi collects, uses, and safeguards visitor data, cookies, and advertising preferences.'
+              : activePage === 'DISCLAIMER'
+              ? lang === 'KN'
+                ? 'data.gov.in / Agmarknet ಮಾರುಕಟ್ಟೆ ದರಗಳು ಮತ್ತು ಸರ್ಕಾರಿ ಸಹಾಯಧನ ಮಾಹಿತಿಯ ಬಳಕೆಯ ನಿಯಮಗಳು.'
+                : 'Important disclosures regarding indicative Agmarknet/data.gov.in mandi rates and government scheme summaries.'
               : lang === 'KN'
                 ? 'ತೆಂಗಿನಕಾಯಿ, ಕೊಬ್ಬರಿ, ಅಡಿಕೆ, ಬಾಳೆಹಣ್ಣು ಮತ್ತು ತರಕಾರಿಗಳ ದೈನಂದಿನ APMC ದರಗಳು'
                 : 'Current daily prices of various commodities from wholesale markets (mandis) across all Karnataka districts — minimum, modal, and maximum auction rates.'}
@@ -937,6 +1113,50 @@ export default function App() {
                     style={{ width: '100%', marginTop: '1.15rem', padding: '0.62rem' }}
                   >
                     {lang === 'KN' ? 'ಸಂಪೂರ್ಣ APMC ಪಟ್ಟಿ ತೆರೆಯಿರಿ' : 'Open Full APMC Price Table'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Dashboard Subsidies & Guides Quick-Access Banner */}
+              <div
+                className="km-card"
+                style={{
+                  marginTop: '1.25rem',
+                  borderLeft: '5px solid #42145f',
+                  background: 'linear-gradient(135deg, #ffffff 0%, #faf7fc 100%)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.85rem',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1rem', color: '#42145f' }}>
+                    {lang === 'KN'
+                      ? '🏛️ ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ ಸರ್ಕಾರದ ಕೃಷಿ ಸಹಾಯಧನ ಯೋಜನೆಗಳು'
+                      : '🏛️ Karnataka & Central Government Farm Subsidies'}
+                  </div>
+                  <div style={{ fontSize: '0.85rem', color: '#4b5563', marginTop: '0.2rem' }}>
+                    {lang === 'KN'
+                      ? 'ಕೃಷಿ ಹೊಂಡ (80%–90%), ಹನಿ ನೀರಾವರಿ (90%), PM-KUSUM ಸೋಲಾರ್ ಪಂಪ್, ಶೂನ್ಯ ಬಡ್ಡಿ ಬೆಳೆ ಸಾಲ ಮತ್ತು PM-KISAN ವಿವರ.'
+                      : 'Check eligibility and FRUITS ID documents for Krishi Bhagya farm ponds, drip irrigation, PM-KUSUM solar pumps, and 0% crop loans.'}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+                  <button
+                    onClick={() => navigate('SCHEMES')}
+                    className="km-primary-btn"
+                    style={{ whiteSpace: 'nowrap' }}
+                  >
+                    {lang === 'KN' ? 'ಸಹಾಯಧನ ಯೋಜನೆಗಳು →' : 'View Farm Subsidies →'}
+                  </button>
+                  <button
+                    onClick={() => navigate('GUIDES')}
+                    className="km-pill"
+                    style={{ whiteSpace: 'nowrap', fontWeight: 600 }}
+                  >
+                    {lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ →' : 'Read Farmer Guides →'}
                   </button>
                 </div>
               </div>
@@ -1569,20 +1789,72 @@ export default function App() {
               </button>
             ))}
           </div>
+
+          {/* Contextual Subsidies Cross-Link */}
+          <div
+            className="km-card"
+            style={{
+              marginTop: '1.25rem',
+              backgroundColor: '#faf7fc',
+              border: '1px solid #dfd0ec',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+            }}
+          >
+            <div style={{ fontSize: '0.9rem', color: '#374151' }}>
+              <strong style={{ color: '#42145f' }}>
+                {lang === 'KN' ? 'ಕೃಷಿ ಸಹಾಯಧನ ಹುಡುಕುತ್ತಿದ್ದೀರಾ?' : 'Looking for Karnataka farm subsidies?'}
+              </strong>{' '}
+              {lang === 'KN'
+                ? 'ಹನಿ ನೀರಾವರಿ (90%), ಕೃಷಿ ಹೊಂಡ, ಸೋಲಾರ್ ಪಂಪ್ ಮತ್ತು ಶೂನ್ಯ ಬಡ್ಡಿ ಬೆಳೆ ಸಾಲದ ವಿವರ ನೋಡಿ.'
+                : 'Check drip irrigation (up to 90%), Krishi Honda farm ponds, solar pumps, and 0% crop loans.'}
+            </div>
+            <button
+              onClick={() => navigate('SCHEMES')}
+              className="km-primary-btn"
+              style={{ fontSize: '0.84rem', padding: '0.45rem 0.9rem' }}
+            >
+              {lang === 'KN' ? 'ಯೋಜನೆಗಳನ್ನು ನೋಡಿ →' : 'Explore Govt Schemes →'}
+            </button>
+          </div>
         </main>
       )}
 
-      {/* ===================== VIEW 5: BUY — DGS FARMVILLE ===================== */}
+      {/* ===================== VIEW 5: GOVT SCHEMES & SUBSIDIES ===================== */}
+      {activePage === 'SCHEMES' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <SubsidiesHub lang={lang} />
+        </main>
+      )}
+
+      {/* ===================== VIEW 6: FARMER GUIDES ===================== */}
+      {activePage === 'GUIDES' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <FarmerGuides lang={lang} onNavigate={navigate} />
+        </main>
+      )}
+
+      {/* ===================== VIEW 7: BUY — DGS FARMVILLE ===================== */}
       {activePage === 'BUY' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           <BuyFarmProduce lang={lang} unit={unit} prices={prices} />
         </main>
       )}
 
-      {/* ===================== VIEW 6: FARMLAND ===================== */}
+      {/* ===================== VIEW 8: FARMLAND ===================== */}
       {activePage === 'FARMLAND' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           <BuyFarmland lang={lang} />
+        </main>
+      )}
+
+      {/* ===================== VIEW 9: LEGAL & INFO PAGES ===================== */}
+      {['ABOUT', 'CONTACT', 'PRIVACY', 'DISCLAIMER'].includes(activePage) && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <LegalPages page={activePage} lang={lang} onNavigate={navigate} />
         </main>
       )}
 
@@ -1630,26 +1902,67 @@ export default function App() {
             </div>
           </div>
 
-          {/* Column 2: Quick Navigation */}
+          {/* Column 2: Quick Navigation (Crawlable Links) */}
           <div>
             <h3 className="km-footer-heading">
               {lang === 'KN' ? 'ತ್ವರಿತ ಸಂಪರ್ಕಗಳು' : 'Quick Links'}
             </h3>
-            <button onClick={() => navigateFromFooter('DASHBOARD')} className="km-footer-link">
+            <a
+              href="/"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('DASHBOARD'); }}
+              className="km-footer-link"
+              style={{ textDecoration: 'none' }}
+            >
               {lang === 'KN' ? 'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ (Dashboard)' : 'Dashboard Overview'}
-            </button>
-            <button onClick={() => navigateFromFooter('RATES', 'ALL')} className="km-footer-link">
+            </a>
+            <a
+              href="/rates"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('RATES', 'ALL'); }}
+              className="km-footer-link"
+              style={{ textDecoration: 'none' }}
+            >
               {lang === 'KN' ? 'ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆ ದರಗಳು' : 'All Live Mandi Rates'}
-            </button>
-            <button onClick={() => navigateFromFooter('MARKETS')} className="km-footer-link">
+            </a>
+            <a
+              href="/markets"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('MARKETS'); }}
+              className="km-footer-link"
+              style={{ textDecoration: 'none' }}
+            >
               {lang === 'KN' ? 'ಮಾರುಕಟ್ಟೆ ಡೈರೆಕ್ಟರಿ' : 'Markets Directory'}
-            </button>
-            <button onClick={() => navigateFromFooter('BUY')} className="km-footer-link" style={{ color: '#86efac', fontWeight: 700 }}>
+            </a>
+            <a
+              href="/schemes"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('SCHEMES'); }}
+              className="km-footer-link"
+              style={{ color: '#fde68a', fontWeight: 700, textDecoration: 'none' }}
+            >
+              {lang === 'KN' ? 'ಸರ್ಕಾರಿ ಕೃಷಿ ಸಹಾಯಧನ ಯೋಜನೆಗಳು 🏛️' : 'Govt Farm Subsidies & Schemes 🏛️'}
+            </a>
+            <a
+              href="/guides"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('GUIDES'); }}
+              className="km-footer-link"
+              style={{ textDecoration: 'none' }}
+            >
+              {lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ (Farmer Guides) 📘' : 'Farmer Guides & Market Insights 📘'}
+            </a>
+            <a
+              href="/buy"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('BUY'); }}
+              className="km-footer-link"
+              style={{ color: '#86efac', fontWeight: 700, textDecoration: 'none' }}
+            >
               {lang === 'KN' ? 'DGS FarmVille ನಿಂದ ಖರೀದಿಸಿ 🌾' : 'Buy from DGS FarmVille 🌾'}
-            </button>
-            <button onClick={() => navigateFromFooter('FARMLAND')} className="km-footer-link" style={{ color: '#6ee7b7', fontWeight: 700 }}>
+            </a>
+            <a
+              href="/farmland"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('FARMLAND'); }}
+              className="km-footer-link"
+              style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'none' }}
+            >
               {lang === 'KN' ? 'ನಿರ್ವಹಿತ ಕೃಷಿ ಭೂಮಿ (ಗೂಳೂರು, ತುಮಕೂರು) 🌱' : 'Managed Farmland (Gulur, Tumkur) 🌱'}
-            </button>
+            </a>
           </div>
 
           {/* Column 3: Official data.gov.in Attribution & Disclaimer */}
@@ -1669,7 +1982,7 @@ export default function App() {
                   : 'Market prices are sourced via the official data.gov.in API published by Agmarknet (Directorate of Marketing & Inspection, Ministry of Agriculture & Farmers Welfare, Govt. of India).'}
               </p>
               <a
-                href="https://data.gov.in"
+                href="[https://data.gov.in](https://data.gov.in)"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -1686,30 +1999,72 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bottom Copyright & Disclaimer Strip */}
+        {/* Bottom Legal Links, Copyright & Disclaimer Strip */}
         <div className="km-footer-bottom">
           <div
             style={{
               maxWidth: 1180,
               margin: '0 auto',
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
+              flexDirection: 'column',
               gap: '0.75rem',
             }}
           >
-            <div>
-              © {new Date().getFullYear()}{' '}
-              {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ (Karnataka Mandi)' : 'Karnataka Wholesale Market'}.{' '}
-              {lang === 'KN'
-                ? 'ದತ್ತಾಂಶ ಕೃಪೆ: data.gov.in (OGD India).'
-                : 'Data courtesy of data.gov.in (OGD India).'}
-            </div>
-            <div style={{ opacity: 0.85 }}>
-              {lang === 'KN'
-                ? 'ಸೂಚನೆ: ದರಗಳು ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್‌ಗೆ (100 ಕೆ.ಜಿ) ಸೂಚ್ಯಂಕವಾಗಿವೆ; ವ್ಯಾಪಾರಕ್ಕೂ ಮುನ್ನ ಸ್ಥಳೀಯ APMC ದರವನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.'
-                : 'Note: Rates are indicative APMC auction figures per Quintal (100 kg); verify at local mandi yards before trading.'}
+            {/* AdSense-Required Policy & Info Links */}
+            <nav
+              aria-label="Legal and Information Links"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '1.15rem',
+                paddingBottom: '0.65rem',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.12)',
+                fontSize: '0.84rem',
+              }}
+            >
+              {[
+                { id: 'ABOUT', href: '/about', label: lang === 'KN' ? 'ನಮ್ಮ ಬಗ್ಗೆ (About Us)' : 'About Us' },
+                { id: 'CONTACT', href: '/contact', label: lang === 'KN' ? 'ಸಂಪರ್ಕಿಸಿ (Contact Us)' : 'Contact Us' },
+                { id: 'PRIVACY', href: '/privacy', label: lang === 'KN' ? 'ಗೌಪ್ಯತಾ ನೀತಿ (Privacy Policy)' : 'Privacy Policy' },
+                { id: 'DISCLAIMER', href: '/disclaimer', label: lang === 'KN' ? 'ಹಕ್ಕುತ್ಯಾಗ (APMC Data Disclaimer)' : 'APMC Data Disclaimer' },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  onClick={(e) => handleNavLinkClick(e, item.id)}
+                  style={{
+                    color: activePage === item.id ? '#ffffff' : '#e9d8fd',
+                    fontWeight: activePage === item.id ? 700 : 500,
+                    textDecoration: 'underline',
+                    textUnderlineOffset: 3,
+                  }}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
+              }}
+            >
+              <div>
+                © {new Date().getFullYear()}{' '}
+                {lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮಂಡಿ (Karnataka Mandi)' : 'Karnataka Wholesale Market'}.{' '}
+                {lang === 'KN'
+                  ? 'ದತ್ತಾಂಶ ಕೃಪೆ: data.gov.in (OGD India).'
+                  : 'Data courtesy of data.gov.in (OGD India).'}
+              </div>
+              <div style={{ opacity: 0.85 }}>
+                {lang === 'KN'
+                  ? 'ಸೂಚನೆ: ದರಗಳು ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್‌ಗೆ (100 ಕೆ.ಜಿ) ಸೂಚ್ಯಂಕವಾಗಿವೆ; ವ್ಯಾಪಾರಕ್ಕೂ ಮುನ್ನ ಸ್ಥಳೀಯ APMC ದರವನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.'
+                  : 'Note: Rates are indicative APMC auction figures per Quintal (100 kg); verify at local mandi yards before trading.'}
+              </div>
             </div>
           </div>
         </div>

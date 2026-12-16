@@ -18,7 +18,7 @@ async function syncKarnatakaPrices() {
   const params = new URLSearchParams({
     'api-key': process.env.DATA_GOV_API_KEY,
     format: 'json',
-    limit: '1000',
+    limit: '5000',
     'filters[state.keyword]': 'Karnataka',
   });
 

@@ -3,11 +3,91 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Uncomment after saving a 180x180 PNG to public/apple-touch-icon.png -->
+    <!-- <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" /> -->
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Karnataka Wholesale Market — Live Commodity Prices</title>
+    <meta name="theme-color" content="#42145f" />
+    <meta name="robots" content="index, follow" />
+
+    <title>Karnataka Mandi — Live APMC Wholesale Market Prices</title>
+    <meta
+      name="description"
+      content="Daily live APMC wholesale market prices across Karnataka for Coconut, Copra, Arecanut, Banana, and vegetables, plus Karnataka & Central Government farm subsidies and farmer guides in English and Kannada."
+    />
+
+    <!-- Open Graph / WhatsApp Link Preview Metadata -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:site_name" content="Karnataka Mandi" />
+    <meta property="og:title" content="Karnataka Mandi — Live APMC Wholesale Market Prices" />
+    <meta
+      property="og:description"
+      content="Check daily Karnataka APMC mandi rates (₹/Quintal & ₹/Kg), 7-day price trends, and Karnataka Government farm subsidies in English and Kannada."
+    />
+    <meta property="og:url" content="https://karnatakamandi.com/" />
+    <!-- Uncomment after saving a 1200x630 PNG (<300 KB) to public/og-image.png -->
+    <!-- <meta property="og:image" content="https://karnatakamandi.com/og-image.png" /> -->
+    <!-- <meta property="og:image:width" content="1200" /> -->
+    <!-- <meta property="og:image:height" content="630" /> -->
+
+    <!-- Twitter / X & Messaging Card Metadata -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Karnataka Mandi — Live APMC Wholesale Market Prices" />
+    <meta
+      name="twitter:description"
+      content="Daily Karnataka APMC rates, 7-day price trends, farmer guides, and farm subsidies in English and Kannada."
+    />
+    <!-- Change twitter:card to "summary_large_image" and uncomment below once og-image.png is added -->
+    <!-- <meta name="twitter:image" content="https://karnatakamandi.com/og-image.png" /> -->
+
+    <!-- Optional: Kannada font pairing (also add 'Noto Sans Kannada' to body font-family in src/index.css) -->
+    <!--
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    -->
+
+    <!-- Structured Data: Site Name & Language Signals for Google Search -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Karnataka Mandi",
+        "alternateName": "ಕರ್ನಾಟಕ ಮಂಡಿ",
+        "url": "https://karnatakamandi.com/",
+        "inLanguage": ["en", "kn"],
+        "description": "Daily live APMC wholesale market prices, 7-day price trends, farmer guides, and Karnataka & Central Government farm subsidies."
+      }
+    </script>
+
+    <!-- Paste your Google AdSense script tag here after registering karnatakamandi.com on Jan 15 -->
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:2rem auto;padding:0 1rem;font-family:sans-serif;line-height:1.6;">
+        <h1>Karnataka Mandi — Live APMC Wholesale Market Prices</h1>
+        <p>
+          Please enable JavaScript to view live Karnataka APMC auction prices (Coconut, Copra, Arecanut,
+          Banana, and vegetables), 7-day trends, and interactive subsidy filters.
+        </p>
+        <nav>
+          <a href="/rates">Live Mandi Rates</a> ·
+          <a href="/markets">Markets Directory</a> ·
+          <a href="/trends">Price Trends</a> ·
+          <a href="/schemes">Govt Schemes</a> ·
+          <a href="/guides">Farmer Guides</a> ·
+          <a href="/about">About Us</a> ·
+          <a href="/contact">Contact Us</a> ·
+          <a href="/privacy">Privacy Policy</a> ·
+          <a href="/disclaimer">APMC Data Disclaimer</a>
+        </nav>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
