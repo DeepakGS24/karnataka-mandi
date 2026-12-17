@@ -276,7 +276,7 @@ export default function App() {
           .from('mandi_prices')
           .select('*')
           .order('price_date', { ascending: false })
-          .limit(1000),
+          .limit(5000),
         supabase
           .from('wholesale_markets')
           .select('district, market, commodities, last_auction_date, market_type')
