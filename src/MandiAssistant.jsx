@@ -215,11 +215,19 @@ export default function MandiAssistant({
   const fileInputRef = useRef(null);
   const recognitionRef = useRef(null);
   const endRef = useRef(null);
+  const textareaRef = useRef(null);
   const langRef = useRef(lang);
 
   useEffect(() => {
     langRef.current = lang;
   }, [lang]);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+  }, [input]);
 
   useEffect(() => {
     if (messages.length > 0 || loading) {
@@ -472,35 +480,12 @@ export default function MandiAssistant({
   const hasSavedPrefs = Boolean(prefs.district) || prefs.crops.length > 0;
 
   return (
-    <div style={{ maxWidth: 780, margin: '0 auto', paddingBottom: '2.5rem' }}>
+    <div className="km-assistant-wrap">
       {/* Bharat Vistaar–inspired Top Assistant Shell Card */}
-      <div
-        className="km-card"
-        style={{
-          padding: 0,
-          overflow: 'hidden',
-          border: '1px solid #dfd0ec',
-          borderRadius: 16,
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: '68vh',
-          backgroundColor: '#f9f6fc',
-        }}
-      >
+      <div className="km-card km-assistant-shell">
         {/* Inner Header Bar */}
-        <div
-          style={{
-            background: 'linear-gradient(135deg, #280a3b 0%, #42145f 100%)',
-            color: '#ffffff',
-            padding: '0.85rem 1.1rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.6rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div className="km-assistant-header">
+          <div className="km-assistant-brand">
             <div
               style={{
                 width: 36,
@@ -517,11 +502,11 @@ export default function MandiAssistant({
             >
               🌾
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 700, fontSize: '1.02rem', lineHeight: 1.2 }}>
                 {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ' : 'Mandi Sahayaka'}
               </div>
-              <div style={{ fontSize: '0.73rem', color: '#e9d8fd' }}>
+              <div style={{ fontSize: '0.73rem', color: '#e9d8fd', lineHeight: 1.3 }}>
                 {lang === 'KN'
                   ? 'APMC ದರಗಳು • ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು • ತಕ್‌ಪಟ್ಟಿ'
                   : 'Live APMC Rates • Farm Schemes • Takpatti Check'}
@@ -529,7 +514,7 @@ export default function MandiAssistant({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <div className="km-assistant-header-actions">
             {typeof onToggleLang === 'function' && (
               <button
                 type="button"
@@ -590,7 +575,7 @@ export default function MandiAssistant({
         </div>
 
         {/* Scrollable Body */}
-        <div style={{ flex: 1, padding: '1rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+        <div className="km-assistant-body">
           {/* Zero-Login Farm Preferences Banner (replaces "Connect with AgriStack") */}
           <div
             style={{
@@ -600,12 +585,12 @@ export default function MandiAssistant({
               padding: '0.9rem 1rem',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: 190 }}>
+            <div className="km-assistant-prefs-row">
+              <div className="km-assistant-prefs-text">
                 <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#280a3b' }}>
                   {lang === 'KN' ? 'ನನ್ನ ಕೃಷಿ ಆದ್ಯತೆಗಳು (ಲಾಗಿನ್ ಅಗತ್ಯವಿಲ್ಲ)' : 'My Farm Preferences (Zero Login)'}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#4b5563', marginTop: '0.15rem' }}>
+                <div style={{ fontSize: '0.78rem', color: '#4b5563', marginTop: '0.15rem', overflowWrap: 'anywhere' }}>
                   {hasSavedPrefs
                     ? `${prefs.district || (lang === 'KN' ? 'ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು' : 'All Districts')}${
                         prefs.crops.length ? ` • ${prefs.crops.join(', ')}` : ''
@@ -616,7 +601,7 @@ export default function MandiAssistant({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <div className="km-assistant-prefs-actions">
                 <button
                   type="button"
                   onClick={() => setShowPrefs((s) => !s)}
@@ -713,6 +698,7 @@ export default function MandiAssistant({
                   <button
                     key={item.id}
                     type="button"
+                    className="km-assistant-prompt-btn"
                     onClick={() => sendMessage(promptText)}
                     style={{
                       display: 'flex',
@@ -733,6 +719,7 @@ export default function MandiAssistant({
                     }}
                   >
                     <span
+                      className="km-assistant-prompt-icon"
                       style={{
                         width: 40,
                         height: 40,
@@ -748,7 +735,7 @@ export default function MandiAssistant({
                     >
                       {item.icon}
                     </span>
-                    <span>{promptText}</span>
+                    <span style={{ minWidth: 0 }}>{promptText}</span>
                   </button>
                 );
               })}
@@ -778,15 +765,14 @@ export default function MandiAssistant({
             return (
               <div
                 key={msg.id}
+                className="km-assistant-msg-row"
                 style={{
-                  display: 'flex',
-                  flexDirection: 'column',
                   alignItems: isUser ? 'flex-end' : 'flex-start',
                 }}
               >
                 <div
+                  className="km-assistant-bubble"
                   style={{
-                    maxWidth: '90%',
                     backgroundColor: isUser ? '#42145f' : msg.isError ? '#fef2f2' : '#ffffff',
                     color: isUser ? '#ffffff' : msg.isError ? '#991b1b' : '#1f2937',
                     border: isUser ? 'none' : msg.isError ? '1px solid #fecaca' : '1px solid #e5ddf0',
@@ -794,7 +780,6 @@ export default function MandiAssistant({
                     padding: '0.78rem 0.95rem',
                     fontSize: '0.92rem',
                     boxShadow: '0 1px 4px rgba(17, 24, 39, 0.05)',
-                    overflowWrap: 'anywhere',
                   }}
                 >
                   {msg.imagePreview && (
@@ -802,7 +787,7 @@ export default function MandiAssistant({
                       src={msg.imagePreview}
                       alt={lang === 'KN' ? 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಚಿತ್ರ' : 'Uploaded attachment'}
                       style={{
-                        maxWidth: 220,
+                        maxWidth: 'min(220px, 100%)',
                         maxHeight: 200,
                         borderRadius: 10,
                         display: 'block',
@@ -898,17 +883,11 @@ export default function MandiAssistant({
             </div>
           )}
 
-          <div ref={endRef} />
+          <div ref={endRef} className="km-assistant-end-anchor" />
         </div>
 
         {/* Sticky Bottom Composer */}
-        <div
-          style={{
-            borderTop: '1px solid #e5ddf0',
-            backgroundColor: '#ffffff',
-            padding: '0.7rem 0.85rem 0.75rem',
-          }}
-        >
+        <div className="km-assistant-composer">
           {statusNote && (
             <div
               style={{
@@ -931,6 +910,7 @@ export default function MandiAssistant({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.55rem',
+                maxWidth: '100%',
                 backgroundColor: '#f6f1fa',
                 border: '1px solid #dfd0ec',
                 borderRadius: 10,
@@ -941,9 +921,9 @@ export default function MandiAssistant({
               <img
                 src={attachedImage.previewUrl}
                 alt="Preview"
-                style={{ width: 38, height: 38, borderRadius: 6, objectFit: 'cover' }}
+                style={{ width: 38, height: 38, borderRadius: 6, objectFit: 'cover', flexShrink: 0 }}
               />
-              <span style={{ fontSize: '0.76rem', color: '#374151', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '0.76rem', color: '#374151', maxWidth: 160, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {attachedImage.name || 'Photo'}
               </span>
               <button
@@ -959,6 +939,7 @@ export default function MandiAssistant({
                   fontWeight: 700,
                   cursor: 'pointer',
                   lineHeight: 1,
+                  flexShrink: 0,
                 }}
                 aria-label="Remove image"
               >
@@ -967,17 +948,16 @@ export default function MandiAssistant({
             </div>
           )}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div className="km-assistant-composer-row">
             {/* Mic Button */}
             <button
               type="button"
+              className="km-assistant-icon-btn"
               onClick={handleVoiceToggle}
               disabled={loading}
               title={lang === 'KN' ? 'ಧ್ವನಿಯ ಮೂಲಕ ಕೇಳಿ' : 'Ask with voice'}
               aria-label={listening ? 'Stop listening' : 'Start voice input'}
               style={{
-                width: 44,
-                height: 44,
                 borderRadius: '50%',
                 border: 'none',
                 backgroundColor: listening ? '#dc2626' : '#42145f',
@@ -986,7 +966,6 @@ export default function MandiAssistant({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                flexShrink: 0,
                 boxShadow: listening ? '0 0 0 4px rgba(220,38,38,0.22)' : '0 2px 6px rgba(66,20,95,0.25)',
               }}
             >
@@ -999,40 +978,22 @@ export default function MandiAssistant({
             </button>
 
             {/* Input + Camera Wrapper */}
-            <div
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                border: '1.5px solid #cbd5e1',
-                borderRadius: 12,
-                padding: '0.15rem 0.4rem 0.15rem 0.7rem',
-                backgroundColor: '#ffffff',
-                minWidth: 0,
-              }}
-            >
-              <input
-                type="text"
+            <div className="km-assistant-input-wrap">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                className="km-assistant-input"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 maxLength={800}
+                enterKeyHint="send"
                 placeholder={
                   listening
                     ? lang === 'KN' ? 'ಕೇಳಿಸಿಕೊಳ್ಳಲಾಗುತ್ತಿದೆ… ಮಾತನಾಡಿ' : 'Listening… speak now'
                     : lang === 'KN' ? 'ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಕೇಳಿ…' : 'Ask your question…'
                 }
                 disabled={loading}
-                style={{
-                  flex: 1,
-                  border: 'none',
-                  outline: 'none',
-                  fontSize: '0.93rem',
-                  padding: '0.52rem 0.25rem',
-                  color: '#111827',
-                  backgroundColor: 'transparent',
-                  minWidth: 0,
-                }}
               />
 
               <input
@@ -1052,12 +1013,13 @@ export default function MandiAssistant({
                   border: 'none',
                   background: 'transparent',
                   color: '#b45309',
-                  padding: '0.4rem',
+                  padding: '0.45rem 0.35rem',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexShrink: 0,
+                  minHeight: 38,
                 }}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1070,12 +1032,11 @@ export default function MandiAssistant({
             {/* Send Button */}
             <button
               type="button"
+              className="km-assistant-icon-btn"
               onClick={() => sendMessage()}
               disabled={loading || (!input.trim() && !attachedImage)}
               aria-label="Send message"
               style={{
-                width: 44,
-                height: 44,
                 borderRadius: 12,
                 border: 'none',
                 backgroundColor: loading || (!input.trim() && !attachedImage) ? '#d1d5db' : '#42145f',
@@ -1084,7 +1045,6 @@ export default function MandiAssistant({
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: loading || (!input.trim() && !attachedImage) ? 'not-allowed' : 'pointer',
-                flexShrink: 0,
               }}
             >
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

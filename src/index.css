@@ -16,6 +16,10 @@
   box-sizing: border-box;
 }
 
+main {
+  width: 100%;
+}
+
 body {
   margin: 0;
   background-color: var(--km-canvas);
@@ -764,5 +768,245 @@ body {
   .km-farmland-form-actions button {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* ── AI Assistant page — mobile & responsive layout ── */
+.km-assistant-wrap {
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  padding-bottom: 2.5rem;
+}
+
+.km-assistant-shell {
+  padding: 0 !important;
+  overflow-x: clip;
+  border: 1px solid #dfd0ec;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 68vh;
+  min-height: 68dvh;
+  background-color: #f9f6fc;
+}
+
+.km-assistant-header {
+  background: linear-gradient(135deg, #280a3b 0%, #42145f 100%);
+  color: #ffffff;
+  padding: 0.85rem 1.1rem;
+  border-radius: 15px 15px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.km-assistant-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.km-assistant-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.km-assistant-body {
+  flex: 1;
+  padding: 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.km-assistant-prefs-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.km-assistant-prefs-text {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.km-assistant-prefs-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.km-assistant-msg-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.km-assistant-bubble {
+  max-width: 90%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.km-assistant-composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  border-top: 1px solid #e5ddf0;
+  background-color: #ffffff;
+  border-radius: 0 0 15px 15px;
+  padding: 0.7rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+.km-assistant-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+
+.km-assistant-icon-btn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.km-assistant-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 0.15rem 0.35rem 0.15rem 0.7rem;
+  background-color: #ffffff;
+  min-width: 0;
+}
+
+.km-assistant-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 0.94rem;
+  line-height: 1.4;
+  padding: 0.5rem 0.25rem;
+  color: #111827;
+  background-color: transparent;
+  min-width: 0;
+  resize: none;
+  max-height: 112px;
+  overflow-y: auto;
+}
+
+.km-assistant-end-anchor {
+  scroll-margin-bottom: 110px;
+}
+
+@media (max-width: 768px) {
+  .km-assistant-wrap {
+    padding-bottom: 1.5rem;
+  }
+
+  .km-assistant-shell {
+    min-height: 62dvh;
+    border-radius: 14px;
+  }
+
+  .km-assistant-header {
+    border-radius: 13px 13px 0 0;
+  }
+
+  .km-assistant-composer {
+    border-radius: 0 0 13px 13px;
+  }
+
+  /* 16px prevents automatic page zoom on iOS Safari focus */
+  .km-assistant-input,
+  #km-pref-district {
+    font-size: 1rem !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .km-assistant-header {
+    padding: 0.75rem 0.85rem;
+    gap: 0.5rem;
+  }
+
+  .km-assistant-body {
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .km-assistant-prompt-btn {
+    padding: 0.72rem 0.8rem !important;
+    gap: 0.65rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  .km-assistant-prompt-icon {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 1.05rem !important;
+  }
+
+  .km-assistant-bubble {
+    max-width: 94%;
+    padding: 0.7rem 0.82rem !important;
+    font-size: 0.9rem !important;
+  }
+
+  .km-assistant-composer {
+    padding: 0.55rem 0.6rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 540px) {
+  .km-assistant-prefs-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .km-assistant-prefs-text {
+    flex: unset;
+  }
+
+  .km-assistant-prefs-actions {
+    width: 100%;
+  }
+
+  .km-assistant-prefs-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+    text-align: center;
+  }
+
+  #km-pref-district {
+    max-width: 100% !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .km-assistant-composer-row {
+    gap: 0.35rem;
+  }
+
+  .km-assistant-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .km-assistant-input-wrap {
+    padding: 0.12rem 0.25rem 0.12rem 0.55rem;
   }
 }
