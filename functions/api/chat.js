@@ -353,13 +353,14 @@ function addAction(actions, action) {
 }
 
 function buildWaPriceLink(row, unit) {
-  const label = unitLabel(unit);
+  const unitText = unit === 'KG' ? '/ kg' : '/ quintal';
+  const fmt = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   const text = [
     `*Karnataka Mandi Rate (${row.date})*`,
     `Market: ${row.market} (${row.district})`,
-    `Crop: ${row.commodity}${row.variety ? ` (${row.variety})` : ''}`,
-    `Modal: ₹${row.modal} ${label}`,
-    `Range: ₹${row.min} - ₹${row.max} ${label}`,
+    `Crop: ${row.commodity}${row.variety ? ` (\${row.variety})` : ''}`,
+    `Modal: ₹${fmt(row.modal)} ${unitText}`,
+    `Range: ₹${fmt(row.min)} – ₹${fmt(row.max)} ${unitText}`,
     'Source: https://karnatakamandi.com/rates',
   ].join('\n');
   return `https://wa.me/?text=${encodeURIComponent(text)}`;

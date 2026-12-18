@@ -6,6 +6,7 @@ import BuyFarmland from './BuyFarmland';
 import SubsidiesHub from './SubsidiesHub';
 import FarmerGuides from './FarmerGuides';
 import LegalPages from './LegalPages';
+import MandiAssistant from './MandiAssistant';
 
 const KANNADA_CROPS = {
   coconut: 'ತೆಂಗಿನಕಾಯಿ (Coconut)',
@@ -81,6 +82,7 @@ const PAGE_PATH = {
   TRENDS:     '/trends',
   SCHEMES:    '/schemes',
   GUIDES:     '/guides',
+  ASSISTANT:  '/assistant',
   BUY:        '/buy',
   FARMLAND:   '/farmland',
   ABOUT:      '/about',
@@ -99,6 +101,7 @@ const LEGACY_HASH_PAGE = {
   trends:     'TRENDS',
   schemes:    'SCHEMES',
   guides:     'GUIDES',
+  assistant:  'ASSISTANT',
   buy:        'BUY',
   farmland:   'FARMLAND',
   about:      'ABOUT',
@@ -137,6 +140,11 @@ const SEO_META = {
     title: 'Karnataka Farmer Guides: APMC E-Tender, Copra Grading & FRUITS ID | Karnataka Mandi',
     description:
       'Educational guides in English and Kannada on APMC modal pricing, Tiptur copra grading, arecanut varieties, mandi deductions, and FRUITS ID.',
+  },
+  ASSISTANT: {
+    title: 'Mandi Sahayak AI Assistant — Karnataka Mandi',
+    description:
+      'Ask live Karnataka APMC mandi prices, trends, government farm subsidies, and takpatti checks in English and Kannada.',
   },
   BUY: {
     title: 'Buy Fresh Farm Produce Direct from DGS FarmVille | Karnataka Mandi',
@@ -240,7 +248,7 @@ export default function App() {
     }
     descTag.setAttribute('content', meta.description);
 
-    const canonicalUrl = `[https://karnatakamandi.com](https://karnatakamandi.com)${PAGE_PATH[activePage] || '/'}`;
+    const canonicalUrl = `https://karnatakamandi.com${PAGE_PATH[activePage] || '/'}`;
     let canonicalTag = document.querySelector('link[rel="canonical"]');
     if (!canonicalTag) {
       canonicalTag = document.createElement('link');
@@ -517,7 +525,7 @@ export default function App() {
       `Range: ${formatRate(row.min_price)} – ${formatRate(row.max_price)}`,
     ].join('\n');
 
-    window.open(`[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(text)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const shareDashboardSummary = () => {
@@ -530,7 +538,7 @@ export default function App() {
         );
       }
     });
-    window.open(`[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(lines.join('\n'))}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
   };
 
   return (
@@ -672,6 +680,15 @@ export default function App() {
               </a>
 
               <a
+                href="/assistant"
+                onClick={(e) => handleNavLinkClick(e, 'ASSISTANT')}
+                className={`km-inline-link ${activePage === 'ASSISTANT' ? 'km-inline-link-active' : ''}`}
+                style={{ color: activePage === 'ASSISTANT' ? '#ffffff' : '#f5d0fe', textDecoration: 'none' }}
+              >
+                {lang === 'KN' ? 'AI ಸಹಾಯಕ' : 'AI Assistant'}
+              </a>
+
+              <a
                 href="/buy"
                 onClick={(e) => handleNavLinkClick(e, 'BUY')}
                 className={`km-inline-link ${activePage === 'BUY' ? 'km-inline-link-active' : ''}`}
@@ -746,6 +763,8 @@ export default function App() {
                 ? lang === 'KN' ? 'ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು ಮತ್ತು ಸಹಾಯಧನ' : 'Govt Schemes & Subsidies'
                 : activePage === 'GUIDES'
                 ? lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ' : 'Farmer Guides'
+                : activePage === 'ASSISTANT'
+                ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ' : 'AI Assistant'
                 : activePage === 'BUY'
                 ? lang === 'KN' ? 'ಖರೀದಿಸಿ' : 'Buy'
                 : activePage === 'FARMLAND'
@@ -774,6 +793,8 @@ export default function App() {
               ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ ಸರ್ಕಾರದ ಕೃಷಿ ಸಹಾಯಧನ ಯೋಜನೆಗಳು' : 'Karnataka & Central Govt Farm Subsidies & Schemes'
               : activePage === 'GUIDES'
               ? lang === 'KN' ? 'ಕೃಷಿ ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಮಾರ್ಗದರ್ಶಿ' : 'Karnataka Farmer Guides — APMC Pricing & Crop Insights'
+              : activePage === 'ASSISTANT'
+              ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ — AI ಸಹಾಯಕ' : 'Mandi Sahayak — AI Assistant'
               : activePage === 'BUY'
               ? lang === 'KN' ? 'ತಾಜಾ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಖರೀದಿಸಿ — DGS FarmVille' : 'Buy Fresh Farm Produce — DGS FarmVille'
               : activePage === 'FARMLAND'
@@ -809,6 +830,10 @@ export default function App() {
               ? lang === 'KN'
                 ? 'APMC ಇ-ಟೆಂಡರ್ ದರ ವ್ಯವಸ್ಥೆ, ಕೊಬ್ಬರಿ ಮತ್ತು ಅಡಿಕೆ ಗ್ರೇಡಿಂಗ್, ಮಾರುಕಟ್ಟೆ ಶುಲ್ಕಗಳು ಮತ್ತು FRUITS ID ನೋಂದಣಿ ಕುರಿತು ಸಂಪೂರ್ಣ ಮಾಹಿತಿ.'
                 : 'In-depth articles explaining Karnataka APMC e-tender auctions, copra & arecanut grading, mandi fee rules, and FRUITS Farmer ID registration.'
+              : activePage === 'ASSISTANT'
+              ? lang === 'KN'
+                ? 'ಲೈವ್ ಕರ್ನಾಟಕ APMC ದರಗಳು, ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು ಅಥವಾ ತಕ್‌ಪಟ್ಟಿ ಸ್ಲಿಪ್ ಫೋಟೋ ಕುರಿತು ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಕೇಳಿ.'
+                : 'Ask about live Karnataka APMC rates, subsidies, or upload a takpatti slip photo.'
               : activePage === 'BUY'
               ? lang === 'KN'
                 ? 'DGS FarmVille ನಿಂದ ನೇರ ತೋಟ-ಖರೀದಿದಾರ ಸಗಟು ಮತ್ತು ಚಿಲ್ಲರೆ ಆರ್ಡರ್. WhatsApp ಅಥವಾ ಫೋನ್ ಮೂಲಕ ಸಂಪರ್ಕಿಸಿ.'
@@ -1837,21 +1862,34 @@ export default function App() {
         </main>
       )}
 
-      {/* ===================== VIEW 7: BUY — DGS FARMVILLE ===================== */}
+      {/* ===================== VIEW 7: AI ASSISTANT ===================== */}
+      {activePage === 'ASSISTANT' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <MandiAssistant
+            lang={lang}
+            unit={unit}
+            onNavigate={(page) => navigate(page)}
+            onToggleLang={() => setLang((l) => (l === 'KN' ? 'EN' : 'KN'))}
+            onToggleUnit={() => setUnit((u) => (u === 'KG' ? 'QUINTAL' : 'KG'))}
+          />
+        </main>
+      )}
+
+      {/* ===================== VIEW 8: BUY — DGS FARMVILLE ===================== */}
       {activePage === 'BUY' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           <BuyFarmProduce lang={lang} unit={unit} prices={prices} />
         </main>
       )}
 
-      {/* ===================== VIEW 8: FARMLAND ===================== */}
+      {/* ===================== VIEW 9: FARMLAND ===================== */}
       {activePage === 'FARMLAND' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           <BuyFarmland lang={lang} />
         </main>
       )}
 
-      {/* ===================== VIEW 9: LEGAL & INFO PAGES ===================== */}
+      {/* ===================== VIEW 10: LEGAL & INFO PAGES ===================== */}
       {['ABOUT', 'CONTACT', 'PRIVACY', 'DISCLAIMER'].includes(activePage) && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
           <LegalPages page={activePage} lang={lang} onNavigate={navigate} />
@@ -1948,6 +1986,14 @@ export default function App() {
               {lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ (Farmer Guides) 📘' : 'Farmer Guides & Market Insights 📘'}
             </a>
             <a
+              href="/assistant"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('ASSISTANT'); }}
+              className="km-footer-link"
+              style={{ color: '#f5d0fe', fontWeight: 700, textDecoration: 'none' }}
+            >
+              {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ (AI ಸಹಾಯಕ) 🌾' : 'Mandi Sahayak (AI Assistant) 🌾'}
+            </a>
+            <a
               href="/buy"
               onClick={(e) => { e.preventDefault(); navigateFromFooter('BUY'); }}
               className="km-footer-link"
@@ -1982,7 +2028,7 @@ export default function App() {
                   : 'Market prices are sourced via the official data.gov.in API published by Agmarknet (Directorate of Marketing & Inspection, Ministry of Agriculture & Farmers Welfare, Govt. of India).'}
               </p>
               <a
-                href="[https://data.gov.in](https://data.gov.in)"
+                href="https://data.gov.in"
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -2069,6 +2115,36 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Floating Ask Mandi AI Button (hidden while on /assistant) */}
+      {activePage !== 'ASSISTANT' && (
+        <button
+          type="button"
+          onClick={() => navigate('ASSISTANT')}
+          aria-label="Open Mandi Sahayak AI Assistant"
+          style={{
+            position: 'fixed',
+            right: '1rem',
+            bottom: '1rem',
+            zIndex: 40,
+            backgroundColor: '#42145f',
+            color: '#ffffff',
+            border: '2px solid #f3e8ff',
+            borderRadius: 999,
+            padding: '0.68rem 1rem',
+            fontSize: '0.86rem',
+            fontWeight: 700,
+            boxShadow: '0 6px 18px rgba(40, 10, 59, 0.35)',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+          }}
+        >
+          <span aria-hidden="true">🌾</span>
+          <span>{lang === 'KN' ? 'ಮಂಡಿ AI' : 'Ask Mandi AI'}</span>
+        </button>
+      )}
     </div>
   );
 }
