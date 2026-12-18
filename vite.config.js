@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: {
         name: 'Karnataka Mandi — Live APMC Prices',
-        short_name: 'Karnataka Mandi',
+        short_name: 'KA Mandi',
         description:
           'Daily Karnataka APMC wholesale market prices for Coconut, Copra, Arecanut, Banana, and vegetables, plus farm schemes and guides in English and Kannada.',
         lang: 'en-IN',
@@ -53,6 +53,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [
           /^\/\.well-known\//,
+          /^\/api\//,
+          /^\/manifest\.webmanifest$/,
+          /^\/sw\.js$/,
+          /^\/registerSW\.js$/,
           /^\/robots\.txt$/,
           /^\/sitemap\.xml$/,
           /^\/ads\.txt$/,
