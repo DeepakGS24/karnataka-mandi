@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: POST /api/chat
-// Zero-dependency agentic backend for Karnataka Mandi ("Mandi Sahayak")
+// Zero-dependency agentic backend for Karnataka Mandi ("Mandi Sahayaka")
 // Uses native fetch() against Supabase REST, Gemini API (tool-calling + vision),
 // optional Groq fallback, and optional Cloudflare Workers KV (MANDI_AI_CACHE).
 
@@ -615,7 +615,7 @@ function buildSystemInstruction(lang, unit, preferences) {
       : 'No saved farm preferences provided.';
 
   return [
-    'You are "Mandi Sahayak" (ಮಂಡಿ ಸಹಾಯಕ), the friendly, grounded AI assistant for Karnataka Mandi (karnatakamandi.com).',
+    'You are "Mandi Sahayaka" (ಮಂಡಿ ಸಹಾಯಕ), the friendly, grounded AI assistant for Karnataka Mandi (karnatakamandi.com).',
     `Current IST date: ${formatDateIST()}.`,
     `Reply language: ${lang === 'KN' ? 'Kannada (ಕನ್ನಡ, keeping numbers, APMC names, and links easy to read)' : 'English (clear, practical Indian agricultural English)'}.`,
     `Preferred price unit: ${unitLabel(unit)} (note: tool prices are already converted to ${unitLabel(unit)}—do NOT divide or multiply again).`,

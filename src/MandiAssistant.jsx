@@ -519,7 +519,7 @@ export default function MandiAssistant({
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: '1.02rem', lineHeight: 1.2 }}>
-                {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ' : 'Mandi Sahayak'}
+                {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ' : 'Mandi Sahayaka'}
               </div>
               <div style={{ fontSize: '0.73rem', color: '#e9d8fd' }}>
                 {lang === 'KN'

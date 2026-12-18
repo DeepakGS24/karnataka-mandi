@@ -142,7 +142,7 @@ const SEO_META = {
       'Educational guides in English and Kannada on APMC modal pricing, Tiptur copra grading, arecanut varieties, mandi deductions, and FRUITS ID.',
   },
   ASSISTANT: {
-    title: 'Mandi Sahayak AI Assistant — Karnataka Mandi',
+    title: 'Mandi Sahayaka AI Assistant — Karnataka Mandi',
     description:
       'Ask live Karnataka APMC mandi prices, trends, government farm subsidies, and takpatti checks in English and Kannada.',
   },
@@ -794,7 +794,7 @@ export default function App() {
               : activePage === 'GUIDES'
               ? lang === 'KN' ? 'ಕೃಷಿ ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಮಾರ್ಗದರ್ಶಿ' : 'Karnataka Farmer Guides — APMC Pricing & Crop Insights'
               : activePage === 'ASSISTANT'
-              ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ — AI ಸಹಾಯಕ' : 'Mandi Sahayak — AI Assistant'
+              ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ — AI ಸಹಾಯಕ' : 'Mandi Sahayaka — AI Assistant'
               : activePage === 'BUY'
               ? lang === 'KN' ? 'ತಾಜಾ ಕೃಷಿ ಉತ್ಪನ್ನಗಳನ್ನು ಖರೀದಿಸಿ — DGS FarmVille' : 'Buy Fresh Farm Produce — DGS FarmVille'
               : activePage === 'FARMLAND'
@@ -1991,7 +1991,7 @@ export default function App() {
               className="km-footer-link"
               style={{ color: '#f5d0fe', fontWeight: 700, textDecoration: 'none' }}
             >
-              {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ (AI ಸಹಾಯಕ) 🌾' : 'Mandi Sahayak (AI Assistant) 🌾'}
+              {lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ (AI ಸಹಾಯಕ) 🌾' : 'Mandi Sahayaka (AI Assistant) 🌾'}
             </a>
             <a
               href="/buy"
@@ -2121,7 +2121,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => navigate('ASSISTANT')}
-          aria-label="Open Mandi Sahayak AI Assistant"
+          aria-label="Open Mandi Sahayaka AI Assistant"
           style={{
             position: 'fixed',
             right: '1rem',
