@@ -137,11 +137,11 @@ export default function LegalPages({ page, lang, onNavigate }) {
                 DGS FarmVille Produce Orders &amp; Managed Farmland Site Visits (Mon–Sat, 9:00 AM – 6:00 PM IST)
               </div>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <a href="tel:+919632088121" className="km-primary-btn" style={{ textDecoration: 'none', fontSize: '0.82rem' }}>
+                <a href="tel:+919108639241" className="km-primary-btn" style={{ textDecoration: 'none', fontSize: '0.82rem' }}>
                   Call Now
                 </a>
                 <a
-                  href="https://wa.me/919632088121?text=Hi%20Karnataka%20Mandi%2C%20I%20would%20like%20to%20get%20in%20touch."
+                  href="https://wa.me/919108639241?text=Hi%20Karnataka%20Mandi%2C%20I%20would%20like%20to%20get%20in%20touch."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="km-wa-btn"
