@@ -1010,3 +1010,56 @@ body {
     padding: 0.12rem 0.25rem 0.12rem 0.55rem;
   }
 }
+
+/* ── Social Media Links ── */
+.km-social-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.95rem;
+}
+
+.km-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: #f3e8ff;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.km-social-link:hover {
+  transform: translateY(-1px);
+  color: #ffffff;
+}
+
+.km-social-yt:hover {
+  background-color: #ff0000;
+  border-color: #ff0000;
+}
+
+.km-social-ig:hover {
+  background: linear-gradient(135deg, #f58529 0%, #dd2a7b 55%, #8134af 100%);
+  border-color: #dd2a7b;
+}
+
+.km-social-fb:hover {
+  background-color: #1877f2;
+  border-color: #1877f2;
+}
+
+.km-social-link-light {
+  color: #1f2937;
+  background-color: #ffffff;
+  border-color: #d1d5db;
+}
+
+.km-social-link-light:hover {
+  color: #ffffff;
+}

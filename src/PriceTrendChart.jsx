@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react';
+import {
+  UNIT_QUINTAL,
+  convertPriceForDisplay,
+  formatPriceValue,
+  getShortUnitLabel,
+} from './utils/priceUnits';
 
 function getNiceTicks(minVal, maxVal, tickCount = 5) {
   if (minVal === maxVal) {
@@ -25,7 +31,13 @@ function getNiceTicks(minVal, maxVal, tickCount = 5) {
   return { ticks, min: ticks[0], max: ticks[ticks.length - 1] };
 }
 
-export default function PriceTrendChart({ data, unit, lang, cropLabel }) {
+export default function PriceTrendChart({
+  data,
+  unit,
+  unitMode = UNIT_QUINTAL,
+  lang,
+  cropLabel,
+}) {
   const [activeIdx, setActiveIdx] = useState(data.length - 1);
 
   useEffect(() => {
@@ -42,9 +54,9 @@ export default function PriceTrendChart({ data, unit, lang, cropLabel }) {
     );
   }
 
-  const convert = (val) => (unit === 'KG' ? Number(val) / 100 : Number(val));
-  const formatRs = (val) =>
-    `₹${convert(val).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const convert = (val) => convertPriceForDisplay(val, unit, unitMode) ?? 0;
+  const formatRs = (val) => formatPriceValue(val, unit, unitMode);
+  const shortUnit = getShortUnitLabel(unit, unitMode, lang);
 
   const convertedSeries = data.map((d) => ({
     ...d,
@@ -149,7 +161,7 @@ export default function PriceTrendChart({ data, unit, lang, cropLabel }) {
             <div style={{ fontWeight: 800, color: '#42145f', fontSize: '1.12rem' }}>
               {formatRs(activePoint.avgModal)}
               <span style={{ fontSize: '0.75rem', fontWeight: 500, marginLeft: '0.25rem' }}>
-                {unit === 'KG' ? '/ kg' : '/ qtl'}
+                {shortUnit}
               </span>
             </div>
           </div>

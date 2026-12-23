@@ -266,14 +266,36 @@ function formatDateIST() {
   return new Date(istMs).toISOString().slice(0, 10);
 }
 
-function convertPrice(val, unit) {
+function isCoconutCommodity(commodity) {
+  const name = String(commodity || '').toLowerCase();
+  return name.includes('coconut') && !name.includes('copra');
+}
+
+function getRowUnitMode(row) {
+  if (!row) return 'QUINTAL';
+  if (row.unit === '1000_NUTS') return '1000_NUTS';
+  if (isCoconutCommodity(row.commodity)) {
+    const refPrice = Number(row.modal_price || row.max_price || row.min_price || 0);
+    if (Number.isFinite(refPrice) && refPrice >= 10000) return '1000_NUTS';
+  }
+  return 'QUINTAL';
+}
+
+function convertPrice(val, unit, unitMode = 'QUINTAL') {
   const num = Number(val);
   if (!Number.isFinite(num)) return null;
-  if (unit === 'KG') return Number((num / 100).toFixed(2));
+  if (unit === 'KG') {
+    return unitMode === '1000_NUTS'
+      ? Number((num / 1000).toFixed(2))
+      : Number((num / 100).toFixed(2));
+  }
   return Number(num.toFixed(0));
 }
 
-function unitLabel(unit) {
+function unitLabel(unit, unitMode = 'QUINTAL') {
+  if (unitMode === '1000_NUTS') {
+    return unit === 'KG' ? '₹/nut' : '₹/1,000 nuts';
+  }
   return unit === 'KG' ? '₹/Kg' : '₹/Quintal';
 }
 
@@ -330,18 +352,24 @@ function buildOrFilter(column, terms) {
 }
 
 function mapPriceRow(r, unit) {
-  return {
+  const unitMode = getRowUnitMode(r);
+  const mapped = {
     date: r.price_date,
     district: r.district,
     market: r.market,
     commodity: r.commodity,
     variety: r.variety,
     grade: r.grade,
-    unit: unitLabel(unit),
-    min: convertPrice(r.min_price, unit),
-    modal: convertPrice(r.modal_price, unit),
-    max: convertPrice(r.max_price, unit),
+    unit_mode: unitMode,
+    unit: unitLabel(unit, unitMode),
+    min: convertPrice(r.min_price, unit, unitMode),
+    modal: convertPrice(r.modal_price, unit, unitMode),
+    max: convertPrice(r.max_price, unit, unitMode),
   };
+  if (unit === 'QUINTAL' && unitMode === '1000_NUTS') {
+    mapped.per_nut_modal = convertPrice(r.modal_price, 'KG', unitMode);
+  }
+  return mapped;
 }
 
 function addAction(actions, action) {
@@ -353,13 +381,19 @@ function addAction(actions, action) {
 }
 
 function buildWaPriceLink(row, unit) {
-  const unitText = unit === 'KG' ? '/ kg' : '/ quintal';
+  const mode = row.unit_mode || 'QUINTAL';
+  const unitText = mode === '1000_NUTS'
+    ? (unit === 'KG' ? '/ nut' : '/ 1,000 nuts')
+    : (unit === 'KG' ? '/ kg' : '/ quintal');
   const fmt = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const nutHint = unit === 'QUINTAL' && mode === '1000_NUTS' && row.per_nut_modal != null
+    ? ` (≈ ₹${fmt(row.per_nut_modal)} / nut)`
+    : '';
   const text = [
     `*Karnataka Mandi Rate (${row.date})*`,
     `Market: ${row.market} (${row.district})`,
-    `Crop: ${row.commodity}${row.variety ? ` (\${row.variety})` : ''}`,
-    `Modal: ₹${fmt(row.modal)} ${unitText}`,
+    `Crop: ${row.commodity}${row.variety ? ` (${row.variety})` : ''}`,
+    `Modal: ₹${fmt(row.modal)} ${unitText}${nutHint}`,
     `Range: ₹${fmt(row.min)} – ₹${fmt(row.max)} ${unitText}`,
     'Source: https://karnatakamandi.com/rates',
   ].join('\n');
@@ -451,8 +485,15 @@ async function runTool(name, args, ctx) {
     const rows = await supabaseGet(env, `mandi_prices?${filters.join('&')}`);
     if (!rows.length) return { count: 0, note: 'No recent price history found.' };
 
+    // Separate per-1,000-nuts quotes from per-quintal (100 kg) quotes before averaging
+    const nutRows = rows.filter((r) => getRowUnitMode(r) === '1000_NUTS');
+    const qtlRows = rows.filter((r) => getRowUnitMode(r) !== '1000_NUTS');
+    const dominantMode = nutRows.length >= qtlRows.length && nutRows.length > 0 ? '1000_NUTS' : 'QUINTAL';
+    const primaryRows = dominantMode === '1000_NUTS' ? nutRows : qtlRows;
+    const excludedCount = rows.length - primaryRows.length;
+
     const byDate = new Map();
-    for (const r of rows) {
+    for (const r of primaryRows) {
       if (!byDate.has(r.price_date)) {
         if (byDate.size >= maxDates) continue;
         byDate.set(r.price_date, {
@@ -483,12 +524,12 @@ async function runTool(name, args, ctx) {
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((d) => ({
         date: d.date,
-        avg_modal: convertPrice(d.sumModal / d.count, unit),
-        min_price: convertPrice(d.minPrice, unit),
-        max_price: convertPrice(d.maxPrice, unit),
+        avg_modal: convertPrice(d.sumModal / d.count, unit, dominantMode),
+        min_price: convertPrice(d.minPrice, unit, dominantMode),
+        max_price: convertPrice(d.maxPrice, unit, dominantMode),
         records: d.count,
         top_market: d.topMarket,
-        top_modal: convertPrice(d.topModal, unit),
+        top_modal: convertPrice(d.topModal, unit, dominantMode),
       }));
 
     if (daily.length > 0) {
@@ -503,7 +544,9 @@ async function runTool(name, args, ctx) {
 
     addAction(actions, { type: 'link', label: 'Open Trends Chart', labelKn: 'ಟ್ರೆಂಡ್ ಚಾರ್ಟ್ ನೋಡಿ', path: '/trends' });
     return {
-      unit: unitLabel(unit),
+      unit: unitLabel(unit, dominantMode),
+      unit_mode: dominantMode,
+      excluded_mixed_unit_rows: excludedCount,
       auction_dates_included: daily.length,
       change_pct_avg_modal: changePct,
       daily,
@@ -618,10 +661,11 @@ function buildSystemInstruction(lang, unit, preferences) {
     'You are "Mandi Sahayaka" (ಮಂಡಿ ಸಹಾಯಕ), the friendly, grounded AI assistant for Karnataka Mandi (karnatakamandi.com).',
     `Current IST date: ${formatDateIST()}.`,
     `Reply language: ${lang === 'KN' ? 'Kannada (ಕನ್ನಡ, keeping numbers, APMC names, and links easy to read)' : 'English (clear, practical Indian agricultural English)'}.`,
-    `Preferred price unit: ${unitLabel(unit)} (note: tool prices are already converted to ${unitLabel(unit)}—do NOT divide or multiply again).`,
+    `Preferred price unit: ${unitLabel(unit)} (note: tool rows include an exact "unit" field already converted—always echo each row's exact unit such as ₹/1,000 nuts, ₹/nut, ₹/Quintal, or ₹/Kg, and do NOT divide or multiply again).`,
     prefLine,
     '',
     'Strict grounding rules:',
+    '- Always know Karnataka APMC coconut unit conventions: Most Karnataka mandis enter Coconut and Tender Coconut prices per 1,000 nuts inside the "₹/Quintal" column (e.g., ₹30,000 = ₹30/nut, NOT ₹300/kg). Some yards like Sirsi APMC quote by weight per 100 kg (e.g., ₹4,825 = ₹48.25/kg). Copra is always quoted per Quintal (100 kg). Tools already detect and convert these correctly.',
     '- Always call the database/guide tools BEFORE answering questions about APMC rates, top markets, price trends, wholesale yards, government farm subsidies, APMC rules, DGS FarmVille orders, or Managed Farmland.',
     '- Never invent prices, percentages, auction dates, phone numbers, or URLs. If no rows are found, say so clearly and suggest checking nearby districts or broadening the query.',
     '- Always mention the exact auction date (price_date) when reporting prices.',

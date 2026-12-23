@@ -178,6 +178,53 @@ export default function LegalPages({ page, lang, onNavigate }) {
                 Statewide APMC price coverage • Managed Farmland project located near Gulur, Tumkur District, Karnataka.
               </div>
             </div>
+
+            <div style={infoBoxStyle}>
+              <div style={infoLabelStyle}>Follow Daily Updates</div>
+              <div style={{ fontSize: '0.84rem', color: '#4b5563', margin: '0.3rem 0 0.75rem' }}>
+                Daily APMC rates &amp; market updates on YouTube, Instagram, and Facebook.
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                <a
+                  href="https://www.youtube.com/@Superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-link-light km-social-yt"
+                  aria-label="YouTube - @Superinfos6"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                  <span>YouTube</span>
+                </a>
+                <a
+                  href="https://www.instagram.com/superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-link-light km-social-ig"
+                  aria-label="Instagram - superinfos6"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                  <span>Instagram</span>
+                </a>
+                <a
+                  href="https://www.facebook.com/superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-link-light km-social-fb"
+                  aria-label="Facebook - superinfos6"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22.675 0h-21.35C.597 0 0 .597 0 1.325v21.351C0 23.403.597 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.597 1.323-1.324V1.325C24 .597 23.403 0 22.675 0z" />
+                  </svg>
+                  <span>Facebook</span>
+                </a>
+              </div>
+            </div>
           </div>
 
           <h3 style={h3Style}>How We Can Help</h3>
@@ -354,10 +401,15 @@ export default function LegalPages({ page, lang, onNavigate }) {
               non-trading days and holidays.
             </li>
             <li style={liStyle}>
-              <strong>Unit Conversions:</strong> Official Agmarknet rates are reported per{' '}
-              <strong>Quintal (100 kg)</strong>. When you switch our display toggle to <strong>₹ / Kg</strong>, the
-              figure shown is an automatic mathematical division by 100 and does not account for retail packaging,
-              moisture deductions, grading variations, hamali, commission, or transport charges.
+              <strong>Unit Conversions &amp; Coconut Exception:</strong> Most official Agmarknet rates are reported
+              per <strong>Quintal (100 kg)</strong>, and switching our toggle to <strong>₹ / Kg</strong> divides those
+              figures by 100. However, many Karnataka APMC yards enter <strong>Coconut</strong> and{' '}
+              <strong>Tender Coconut</strong> prices per <strong>1,000 nuts</strong> inside the same column (for
+              example, ₹30,000 means ₹30 per nut, not ₹300 per kg), while weight-based markets (such as Sirsi APMC)
+              report per 100 kg (for example, ₹4,825 = ₹48.25/kg). Karnataka Mandi automatically detects and labels
+              per-1,000-nuts entries and divides them by 1,000 to show <strong>₹ / nut</strong>. Copra is always
+              reported by weight per Quintal (100 kg). Conversions do not account for retail packaging, moisture
+              deductions, grading variations, hamali, commission, or transport charges.
             </li>
             <li style={liStyle}>
               <strong>Verify Before Trading:</strong> Farmers, traders, and buyers must verify live prevailing rates,

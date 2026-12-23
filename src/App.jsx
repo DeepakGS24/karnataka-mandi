@@ -7,6 +7,16 @@ import SubsidiesHub from './SubsidiesHub';
 import FarmerGuides from './FarmerGuides';
 import LegalPages from './LegalPages';
 import MandiAssistant from './MandiAssistant';
+import {
+  UNIT_1000_NUTS,
+  UNIT_QUINTAL,
+  formatPriceValue,
+  getFullUnitLabel,
+  getRowUnitMode,
+  getShortUnitLabel,
+  isCoconutCommodity,
+  pickDominantUnitRows,
+} from './utils/priceUnits';
 
 const KANNADA_CROPS = {
   coconut: 'ತೆಂಗಿನಕಾಯಿ (Coconut)',
@@ -219,6 +229,7 @@ export default function App() {
   const [trendDistrict, setTrendDistrict] = useState('ALL');
   const [trendRows, setTrendRows] = useState([]);
   const [trendLoading, setTrendLoading] = useState(false);
+  const [showCoconutGuide, setShowCoconutGuide] = useState(false);
 
   // Sync browser back/forward buttons and upgrade legacy #hash URLs to clean paths
   useEffect(() => {
@@ -356,10 +367,12 @@ export default function App() {
     return prices[0].price_date;
   }, [prices]);
 
-  const formatRate = (amount) => {
-    if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return '—';
-    const val = unit === 'KG' ? Number(amount) / 100 : Number(amount);
-    return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const formatRate = (amount, unitMode = UNIT_QUINTAL) => {
+    return formatPriceValue(amount, unit, unitMode);
+  };
+
+  const formatRowRate = (amount, row) => {
+    return formatPriceValue(amount, unit, getRowUnitMode(row));
   };
 
   const formatCommodity = (name) => {
@@ -375,11 +388,14 @@ export default function App() {
         return {
           ...cfg,
           hasData: false,
+          unitMode: UNIT_QUINTAL,
           avgModal: null,
           minPrice: null,
           maxPrice: null,
           topRow: null,
           marketRows: [],
+          secondaryRows: [],
+          totalMarkets: 0,
           date: null,
         };
       }
@@ -389,19 +405,25 @@ export default function App() {
         .filter((r) => r.price_date === cropDate)
         .sort((a, b) => Number(b.modal_price) - Number(a.modal_price));
 
-      const totalModal = latestRows.reduce((sum, r) => sum + Number(r.modal_price), 0);
-      const avgModal = Math.round(totalModal / latestRows.length);
-      const minPrice = Math.min(...latestRows.map((r) => Number(r.min_price)));
-      const maxPrice = Math.max(...latestRows.map((r) => Number(r.max_price)));
+      // Never mix per-1,000-nuts quotes with per-quintal (100 kg) quotes in averages/ranges
+      const { unitMode, primaryRows, secondaryRows } = pickDominantUnitRows(latestRows);
+
+      const totalModal = primaryRows.reduce((sum, r) => sum + Number(r.modal_price), 0);
+      const avgModal = Math.round(totalModal / primaryRows.length);
+      const minPrice = Math.min(...primaryRows.map((r) => Number(r.min_price)));
+      const maxPrice = Math.max(...primaryRows.map((r) => Number(r.max_price)));
 
       return {
         ...cfg,
         hasData: true,
+        unitMode,
         avgModal,
         minPrice,
         maxPrice,
-        topRow: latestRows[0],
-        marketRows: latestRows,
+        topRow: primaryRows[0],
+        marketRows: primaryRows,
+        secondaryRows,
+        totalMarkets: latestRows.length,
         date: cropDate,
       };
     });
@@ -411,11 +433,14 @@ export default function App() {
     return cropSummaries.find((c) => c.id === selectedChartCrop) || cropSummaries[0];
   }, [cropSummaries, selectedChartCrop]);
 
-  // Aggregate raw trend rows into one point per date for the chart
-  const trendData = useMemo(() => {
-    if (trendRows.length === 0) return [];
+  // Aggregate raw trend rows into one point per date for the chart (homogeneous unit only)
+  const trendResult = useMemo(() => {
+    if (trendRows.length === 0) {
+      return { points: [], unitMode: UNIT_QUINTAL, excludedCount: 0 };
+    }
+    const { unitMode, primaryRows, secondaryRows } = pickDominantUnitRows(trendRows);
     const byDate = {};
-    for (const r of trendRows) {
+    for (const r of primaryRows) {
       if (!byDate[r.price_date]) {
         byDate[r.price_date] = { sum: 0, count: 0, min: Infinity, max: -Infinity, topMarket: '', topModal: 0 };
       }
@@ -429,7 +454,7 @@ export default function App() {
         d.topMarket = r.market;
       }
     }
-    return Object.entries(byDate)
+    const points = Object.entries(byDate)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, d]) => ({
         date,
@@ -439,7 +464,9 @@ export default function App() {
         topMarket: d.topMarket,
         count: d.count,
       }));
+    return { points, unitMode, excludedCount: secondaryRows.length };
   }, [trendRows]);
+  const trendData = trendResult.points;
 
   // Unique crop names from prices for the "other crops" dropdown
   const allCropNames = useMemo(() => {
@@ -516,25 +543,34 @@ export default function App() {
   };
 
   const shareOnWhatsApp = (row) => {
-    const unitLabel = unit === 'KG' ? '/ kg' : '/ quintal';
+    const mode = getRowUnitMode(row);
+    const unitLabel = getShortUnitLabel(unit, mode, 'EN');
+    const perUnitHint =
+      unit === 'QUINTAL' && mode === UNIT_1000_NUTS
+        ? ` (${formatPriceValue(row.modal_price, 'KG', mode)} / nut)`
+        : '';
     const text = [
       `*Karnataka Wholesale Market Rate (${row.price_date})*`,
       `Market: ${row.market} (${row.district})`,
       `Crop: ${row.commodity} (${row.variety})`,
-      `Modal Rate: *${formatRate(row.modal_price)} ${unitLabel}*`,
-      `Range: ${formatRate(row.min_price)} – ${formatRate(row.max_price)}`,
+      `Modal Rate: *${formatRate(row.modal_price, mode)} ${unitLabel}*${perUnitHint}`,
+      `Range: ${formatRate(row.min_price, mode)} – ${formatRate(row.max_price, mode)} ${unitLabel}`,
     ].join('\n');
 
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const shareDashboardSummary = () => {
-    const unitLabel = unit === 'KG' ? '/ kg' : '/ quintal';
     const lines = [`*Karnataka Key Commodity Rates (${latestDate})*`];
     cropSummaries.forEach((c) => {
       if (c.hasData) {
+        const unitLabel = getShortUnitLabel(unit, c.unitMode, 'EN');
+        const nutHint =
+          unit === 'QUINTAL' && c.unitMode === UNIT_1000_NUTS
+            ? ` [≈ ${formatPriceValue(c.avgModal, 'KG', c.unitMode)} / nut]`
+            : '';
         lines.push(
-          `• *${c.titleEn}*: ${formatRate(c.avgModal)} ${unitLabel} (Top: ${c.topRow.market} ${formatRate(c.topRow.modal_price)})`
+          `• *${c.titleEn}*: ${formatRate(c.avgModal, c.unitMode)} ${unitLabel}${nutHint} (Top: ${c.topRow.market} ${formatRate(c.topRow.modal_price, c.unitMode)})`
         );
       }
     });
@@ -574,8 +610,13 @@ export default function App() {
             <button
               onClick={() => setUnit(unit === 'QUINTAL' ? 'KG' : 'QUINTAL')}
               className="km-utility-btn km-utility-btn-accent"
+              title={
+                lang === 'KN'
+                  ? 'ತೆಂಗಿನಕಾಯಿ / ಎಳನೀರು ದರಗಳು ಸಾಮಾನ್ಯವಾಗಿ 1,000 ಕಾಯಿಗೆ ಇರುತ್ತವೆ (ಕ್ವಿಂಟಾಲ್ ಅಲ್ಲ)'
+                  : 'Coconut & Tender Coconut in most Karnataka APMCs are quoted per 1,000 nuts (converted to ₹/nut)'
+              }
             >
-              {unit === 'QUINTAL' ? '₹ / Quintal (100 kg)' : '₹ / Kg'} ⇄
+              {unit === 'QUINTAL' ? '₹ / Qtl (1,000 nuts*)' : '₹ / Kg (₹ / nut*)'} ⇄
             </button>
           </div>
         </div>
@@ -921,20 +962,31 @@ export default function App() {
                     </div>
 
                     <div className="km-price-value" style={{ marginTop: '1rem', fontSize: '1.85rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-                      {item.hasData ? formatRate(item.avgModal) : 'No Data'}
-                      <span style={{ fontSize: '0.82rem', fontWeight: 500, marginLeft: '0.35rem', opacity: 0.88 }}>
-                        {item.hasData ? (unit === 'KG' ? '/ kg' : '/ qtl') : ''}
+                      {item.hasData ? formatRate(item.avgModal, item.unitMode) : 'No Data'}
+                      <span style={{ fontSize: '0.8rem', fontWeight: 500, marginLeft: '0.35rem', opacity: 0.9 }}>
+                        {item.hasData ? getShortUnitLabel(unit, item.unitMode, lang) : ''}
                       </span>
                     </div>
 
                     <div style={{ marginTop: '0.55rem', fontSize: '0.8rem', opacity: 0.92 }}>
                       {item.hasData ? (
                         <>
+                          {unit === 'QUINTAL' && item.unitMode === UNIT_1000_NUTS && (
+                            <div style={{ fontWeight: 700, marginBottom: '0.18rem', color: '#fef08a' }}>
+                              ≈ {formatPriceValue(item.avgModal, 'KG', item.unitMode)} {lang === 'KN' ? '/ ಕಾಯಿ' : '/ nut'}
+                            </div>
+                          )}
                           <div>
-                            Range: {formatRate(item.minPrice)} – {formatRate(item.maxPrice)}
+                            Range: {formatRate(item.minPrice, item.unitMode)} – {formatRate(item.maxPrice, item.unitMode)}
                           </div>
                           <div style={{ marginTop: '0.2rem', opacity: 0.85 }}>
-                            {item.marketRows.length} APMC{item.marketRows.length > 1 ? 's' : ''} • {item.date}
+                            {item.marketRows.length} APMC{item.marketRows.length > 1 ? 's' : ''}
+                            {item.secondaryRows?.length > 0
+                              ? lang === 'KN'
+                                ? ` (+${item.secondaryRows.length} ${item.unitMode === UNIT_1000_NUTS ? 'ಕ್ವಿಂ.' : '1,000 ಕಾಯಿ'})`
+                                : ` (+${item.secondaryRows.length} ${item.unitMode === UNIT_1000_NUTS ? '/ qtl' : '/ 1,000 nuts'})`
+                              : ''}{' '}
+                            • {item.date}
                           </div>
                         </>
                       ) : (
@@ -965,8 +1017,8 @@ export default function App() {
                       </h2>
                       <div style={{ fontSize: '0.82rem', color: '#6b7280', marginTop: '0.15rem' }}>
                         {lang === 'KN'
-                          ? 'ಮಾದರಿ ದರ (Modal) ಮತ್ತು ಗರಿಷ್ಠ ದರ (Max)'
-                          : `Modal vs. Max rates across reporting markets (${unit === 'KG' ? '₹ / Kg' : '₹ / Quintal'})`}
+                          ? `ಮಾದರಿ ದರ (Modal) ಮತ್ತು ಗರಿಷ್ಠ ದರ (Max) — ${getFullUnitLabel(unit, activeChartSummary?.unitMode || UNIT_QUINTAL, lang)}`
+                          : `Modal vs. Max rates across reporting markets (${getFullUnitLabel(unit, activeChartSummary?.unitMode || UNIT_QUINTAL, lang)})`}
                       </div>
                     </div>
 
@@ -1012,9 +1064,9 @@ export default function App() {
                                 </span>
                               </div>
                               <div>
-                                <strong style={{ color: '#42145f' }}>{formatRate(row.modal_price)}</strong>
+                                <strong style={{ color: '#42145f' }}>{formatRate(row.modal_price, activeChartSummary.unitMode)}</strong>
                                 <span style={{ color: '#6b7280', fontSize: '0.78rem', marginLeft: '0.45rem' }}>
-                                  Max: {formatRate(row.max_price)}
+                                  Max: {formatRate(row.max_price, activeChartSummary.unitMode)}
                                 </span>
                               </div>
                             </div>
@@ -1052,6 +1104,50 @@ export default function App() {
                           </div>
                         );
                       })}
+
+                      {activeChartSummary.secondaryRows?.length > 0 && (
+                        <div
+                          style={{
+                            marginTop: '0.35rem',
+                            padding: '0.65rem 0.85rem',
+                            borderRadius: 6,
+                            backgroundColor: '#f8fafc',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '0.8rem',
+                            color: '#334155',
+                          }}
+                        >
+                          <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: '0.25rem' }}>
+                            {activeChartSummary.unitMode === UNIT_1000_NUTS
+                              ? lang === 'KN'
+                                ? 'ತೂಕ ಆಧಾರಿತ (ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್ / 100 ಕೆ.ಜಿ) ದರ ನೀಡುವ ಮಾರುಕಟ್ಟೆಗಳು:'
+                                : 'Reported by weight (per Quintal / 100 kg) — listed separately:'
+                              : lang === 'KN'
+                              ? 'ಪ್ರತಿ 1,000 ಕಾಯಿಗೆ ದರ ನೀಡುವ ಮಾರುಕಟ್ಟೆಗಳು:'
+                              : 'Reported per 1,000 nuts — listed separately:'}
+                          </div>
+                          {activeChartSummary.secondaryRows.map((sRow) => {
+                            const sMode = getRowUnitMode(sRow);
+                            return (
+                              <div key={sRow.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                                <span>
+                                  <strong>{sRow.market}</strong> ({sRow.district} • {sRow.variety})
+                                </span>
+                                <span>
+                                  <strong style={{ color: '#0369a1' }}>
+                                    {formatRate(sRow.modal_price, sMode)} {getShortUnitLabel(unit, sMode, lang)}
+                                  </strong>
+                                  {unit === 'QUINTAL' && (
+                                    <span style={{ color: '#64748b', marginLeft: '0.35rem' }}>
+                                      ({formatPriceValue(sRow.modal_price, 'KG', sMode)} {getShortUnitLabel('KG', sMode, lang)})
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1103,8 +1199,18 @@ export default function App() {
 
                           <div style={{ textAlign: 'right' }}>
                             <div style={{ fontWeight: 700, fontSize: '0.98rem', color: '#111827' }}>
-                              {c.hasData ? formatRate(c.topRow.modal_price) : '—'}
+                              {c.hasData ? formatRate(c.topRow.modal_price, c.unitMode) : '—'}
+                              {c.hasData && (
+                                <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#6b7280', marginLeft: '0.28rem' }}>
+                                  {getShortUnitLabel(unit, c.unitMode, lang)}
+                                </span>
+                              )}
                             </div>
+                            {c.hasData && unit === 'QUINTAL' && c.unitMode === UNIT_1000_NUTS && (
+                              <div style={{ fontSize: '0.72rem', color: '#0369a1', fontWeight: 600 }}>
+                                ≈ {formatPriceValue(c.topRow.modal_price, 'KG', c.unitMode)} {lang === 'KN' ? '/ ಕಾಯಿ' : '/ nut'}
+                              </div>
+                            )}
                             {c.hasData && (
                               <button
                                 onClick={() => shareOnWhatsApp(c.topRow)}
@@ -1296,11 +1402,102 @@ export default function App() {
               >
                 {lang === 'KN' ? 'ದರದ ಮಾನದಂಡ:' : 'Rate Unit:'}{' '}
                 <strong style={{ color: '#42145f' }}>
-                  {unit === 'QUINTAL' ? '₹ per Quintal (100 kg)' : '₹ per Kg'}
+                  {unit === 'QUINTAL'
+                    ? lang === 'KN'
+                      ? '₹ / ಕ್ವಿಂಟಾಲ್ (ತೆಂಗು: 1,000 ಕಾಯಿಗೆ*)'
+                      : '₹ / Quintal (Coconut: / 1,000 nuts*)'
+                    : lang === 'KN'
+                    ? '₹ / ಕೆ.ಜಿ (ತೆಂಗು: ₹ / ಕಾಯಿ*)'
+                    : '₹ / Kg (Coconut: ₹ / nut*)'}
                 </strong>
               </div>
             </div>
           </div>
+
+          {/* Coconut / Tender Coconut Unit Mismatch Explanation Banner */}
+          {(category === 'COCONUT' ||
+            search.toLowerCase().includes('coconut') ||
+            filtered.some((r) => getRowUnitMode(r) === UNIT_1000_NUTS)) && (
+            <div
+              style={{
+                backgroundColor: '#eff6ff',
+                border: '1px solid #93c5fd',
+                borderLeft: '4px solid #1d4ed8',
+                borderRadius: 8,
+                padding: '0.85rem 1.05rem',
+                marginBottom: '1rem',
+                fontSize: '0.85rem',
+                color: '#1e3a8a',
+                lineHeight: 1.5,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ flex: 1, minWidth: 240 }}>
+                  <strong>
+                    {lang === 'KN'
+                      ? 'ℹ️ ತೆಂಗಿನಕಾಯಿ / ಎಳನೀರು ದರ ಮಾನದಂಡದ ಗಮನಿಸಿ:'
+                      : 'ℹ️ Why Coconut prices say ₹20,000–₹40,000:'}
+                  </strong>{' '}
+                  {lang === 'KN'
+                    ? 'ಕರ್ನಾಟಕದ ಹೆಚ್ಚಿನ APMC ಮಂಡಿಗಳು (Agmarknet / Krishi Marata Vahini) "₹/ಕ್ವಿಂಟಾಲ್" ಕಾಲಂನಲ್ಲಿ 1,000 ಕಾಯಿಗಳ ಬೆಲೆಯನ್ನು ನಮೂದಿಸುತ್ತವೆ (ಉದಾ: ₹30,000 = ₹30/ಕಾಯಿ, ₹300/ಕೆ.ಜಿ ಅಲ್ಲ). ಶಿರಸಿ APMC ಯಂತಹ ಕೆಲವು ಮಂಡಿಗಳು ಮಾತ್ರ 100 ಕೆ.ಜಿ ತೂಕಕ್ಕೆ (ಉದಾ: ₹4,825 = ₹48.25/ಕೆ.ಜಿ) ನಮೂದಿಸುತ್ತವೆ. ಈ ವೆಬ್‌ಸೈಟ್ ಪ್ರತಿ ಮಾರುಕಟ್ಟೆಯ ಸರಿಯಾದ ಮಾನದಂಡವನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ತೋರಿಸುತ್ತದೆ.'
+                    : 'On Agmarknet / Krishi Marata Vahini, most Karnataka APMCs enter Coconut & Tender Coconut rates per 1,000 nuts inside the "₹/Quintal" column (e.g., ₹30,000 = ₹30/nut, NOT ₹300/kg). A few yards like Sirsi APMC quote by weight per 100 kg (e.g., ₹4,825 = ₹48.25/kg). Copra is always per Quintal (100 kg). This website auto-detects and labels each market’s real unit.'}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCoconutGuide((v) => !v)}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    color: '#1d4ed8',
+                    border: '1px solid #93c5fd',
+                    borderRadius: 999,
+                    padding: '0.28rem 0.72rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {showCoconutGuide
+                    ? lang === 'KN' ? 'ಮರೆಮಾಡಿ ▲' : 'Hide Guide ▲'
+                    : lang === 'KN' ? 'ಪರಿವರ್ತನೆ ಕೋಷ್ಟಕ ▼' : 'Conversion Guide ▼'}
+                </button>
+              </div>
+
+              {showCoconutGuide && (
+                <div style={{ marginTop: '0.75rem', overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', backgroundColor: '#ffffff', borderRadius: 6, overflow: 'hidden', fontSize: '0.8rem', color: '#1f2937' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#dbeafe', textAlign: 'left', color: '#1e3a8a' }}>
+                        <th style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? 'APMC ದರ' : 'If APMC Rate Says'}</th>
+                        <th style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? 'ನೈಜ ಮಾನದಂಡ' : 'Actual Unit Quoted'}</th>
+                        <th style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? 'ಪ್ರತಿ ಕಾಯಿಗೆ' : 'Real Price / Nut'}</th>
+                        <th style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? 'ಅಂದಾಜು / ಕೆ.ಜಿ (ಸಿಪ್ಪೆ ಸಹಿತ)' : 'Approx. / Kg (With Husk)'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ borderTop: '1px solid #e5e7eb' }}>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: 700 }}>₹20,000 – ₹30,000</td>
+                        <td style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? '1,000 ಕಾಯಿಗೆ' : 'Per 1,000 nuts'}</td>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: 700 }}>₹20 – ₹30 / nut</td>
+                        <td style={{ padding: '0.45rem 0.65rem' }}>~₹22 – ₹35 / kg*</td>
+                      </tr>
+                      <tr style={{ borderTop: '1px solid #e5e7eb' }}>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: 700 }}>₹2,500 – ₹4,100</td>
+                        <td style={{ padding: '0.45rem 0.65rem' }}>{lang === 'KN' ? 'ಕ್ವಿಂಟಾಲ್ (100 ಕೆ.ಜಿ)' : 'Per Quintal (100 kg)'}</td>
+                        <td style={{ padding: '0.45rem 0.65rem' }}>~₹20 – ₹32 / nut</td>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: 700 }}>₹25 – ₹41 / kg</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <div style={{ marginTop: '0.4rem', fontSize: '0.75rem', color: '#3b82f6' }}>
+                    {lang === 'KN'
+                      ? '*ಸಿಪ್ಪೆ ಸುಲಿದ/ಅರ್ಧ-ಸಿಪ್ಪೆ ತೆಂಗಿನಕಾಯಿ (500–600 ಗ್ರಾಂ) ಸುಮಾರು ₹45–₹55/ಕೆ.ಜಿ ಆಗಬಹುದು.'
+                      : '*For semi-husked coconuts (~500–600 g each), ₹30/nut works out to roughly ₹45–₹55/kg.'}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Full Data Table */}
           {loading ? (
@@ -1334,85 +1531,162 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((row) => (
-                      <tr key={row.id} className="km-row">
-                        <td style={tdStyle}>{row.price_date}</td>
-                        <td style={tdStyle}>
-                          <div style={{ fontWeight: 600, color: '#111827' }}>{row.market}</div>
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{row.district}</div>
-                        </td>
-                        <td style={tdStyle}>
-                          <div style={{ fontWeight: 600, color: '#111827' }}>
-                            {formatCommodity(row.commodity)}
-                          </div>
-                          <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>
-                            {row.variety} • {row.grade}
-                          </div>
-                        </td>
-                        <td style={tdStyle}>{formatRate(row.min_price)}</td>
-                        <td style={{ ...tdStyle, fontWeight: 700, color: '#42145f', fontSize: '1.02rem' }}>
-                          {formatRate(row.modal_price)}
-                        </td>
-                        <td style={tdStyle}>{formatRate(row.max_price)}</td>
-                        <td style={tdStyle}>
-                          <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn">
-                            WhatsApp
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {filtered.map((row) => {
+                      const rowMode = getRowUnitMode(row);
+                      const isCoconut = isCoconutCommodity(row.commodity);
+                      const rowShortUnit = getShortUnitLabel(unit, rowMode, lang);
+                      const perUnitRef =
+                        unit === 'QUINTAL' && isCoconut
+                          ? `${formatPriceValue(row.modal_price, 'KG', rowMode)} ${getShortUnitLabel('KG', rowMode, lang)}`
+                          : null;
+                      return (
+                        <tr key={row.id} className="km-row">
+                          <td style={tdStyle}>{row.price_date}</td>
+                          <td style={tdStyle}>
+                            <div style={{ fontWeight: 600, color: '#111827' }}>{row.market}</div>
+                            <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>{row.district}</div>
+                          </td>
+                          <td style={tdStyle}>
+                            <div style={{ fontWeight: 600, color: '#111827' }}>
+                              {formatCommodity(row.commodity)}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: '#6b7280' }}>
+                              {row.variety} • {row.grade}
+                            </div>
+                            {isCoconut && (
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  marginTop: '0.28rem',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '0.12rem 0.5rem',
+                                  borderRadius: 999,
+                                  backgroundColor: rowMode === UNIT_1000_NUTS ? '#fef3c7' : '#e0f2fe',
+                                  color: rowMode === UNIT_1000_NUTS ? '#92400e' : '#075985',
+                                  border: `1px solid ${rowMode === UNIT_1000_NUTS ? '#fcd34d' : '#7dd3fc'}`,
+                                }}
+                              >
+                                {rowMode === UNIT_1000_NUTS
+                                  ? lang === 'KN' ? 'APMC: 1,000 ಕಾಯಿಗೆ' : 'APMC: per 1,000 nuts'
+                                  : lang === 'KN' ? 'APMC: 100 ಕೆ.ಜಿ (ಕ್ವಿಂಟಾಲ್)' : 'APMC: per 100 kg (qtl)'}
+                              </span>
+                            )}
+                          </td>
+                          <td style={tdStyle}>
+                            <div>{formatRowRate(row.min_price, row)}</div>
+                            <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>{rowShortUnit}</div>
+                          </td>
+                          <td style={{ ...tdStyle, fontWeight: 700, color: '#42145f', fontSize: '1.02rem' }}>
+                            <div>
+                              {formatRowRate(row.modal_price, row)}
+                              <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#6b7280', marginLeft: '0.3rem' }}>
+                                {rowShortUnit}
+                              </span>
+                            </div>
+                            {perUnitRef && (
+                              <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#0369a1', marginTop: '0.12rem' }}>
+                                ≈ {perUnitRef}
+                              </div>
+                            )}
+                          </td>
+                          <td style={tdStyle}>
+                            <div>{formatRowRate(row.max_price, row)}</div>
+                            <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>{rowShortUnit}</div>
+                          </td>
+                          <td style={tdStyle}>
+                            <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn">
+                              WhatsApp
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
 
               {/* Mobile card list */}
               <div className="km-mobile-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {filtered.map((row) => (
-                  <div
-                    key={row.id}
-                    style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: 8,
-                      padding: '0.9rem 1rem',
-                      boxShadow: '0 1px 4px rgba(17,24,39,0.05)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                      <div>
-                        <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>
-                          {formatCommodity(row.commodity)}
+                {filtered.map((row) => {
+                  const rowMode = getRowUnitMode(row);
+                  const isCoconut = isCoconutCommodity(row.commodity);
+                  const rowShortUnit = getShortUnitLabel(unit, rowMode, lang);
+                  const perUnitRef =
+                    unit === 'QUINTAL' && isCoconut
+                      ? `${formatPriceValue(row.modal_price, 'KG', rowMode)} ${getShortUnitLabel('KG', rowMode, lang)}`
+                      : null;
+                  return (
+                    <div
+                      key={row.id}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: 8,
+                        padding: '0.9rem 1rem',
+                        boxShadow: '0 1px 4px rgba(17,24,39,0.05)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>
+                            {formatCommodity(row.commodity)}
+                          </div>
+                          <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.1rem' }}>
+                            {row.variety} {row.grade ? `• ${row.grade}` : ''}
+                          </div>
+                          {isCoconut && (
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                marginTop: '0.25rem',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                padding: '0.1rem 0.45rem',
+                                borderRadius: 999,
+                                backgroundColor: rowMode === UNIT_1000_NUTS ? '#fef3c7' : '#e0f2fe',
+                                color: rowMode === UNIT_1000_NUTS ? '#92400e' : '#075985',
+                                border: `1px solid ${rowMode === UNIT_1000_NUTS ? '#fcd34d' : '#7dd3fc'}`,
+                              }}
+                            >
+                              {rowMode === UNIT_1000_NUTS
+                                ? lang === 'KN' ? '1,000 ಕಾಯಿಗೆ' : 'Per 1,000 nuts'
+                                : lang === 'KN' ? '100 ಕೆ.ಜಿ (ಕ್ವಿಂಟಾಲ್)' : 'Per 100 kg (qtl)'}
+                            </span>
+                          )}
                         </div>
-                        <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.1rem' }}>
-                          {row.variety} {row.grade ? `• ${row.grade}` : ''}
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#42145f' }}>
+                            {formatRowRate(row.modal_price, row)}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>
+                            {rowShortUnit}
+                          </div>
+                          {perUnitRef && (
+                            <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#0369a1' }}>
+                              ≈ {perUnitRef}
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: '1.1rem', color: '#42145f' }}>
-                          {formatRate(row.modal_price)}
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>
-                          {unit === 'KG' ? '/ kg' : '/ qtl'}
-                        </div>
-                      </div>
-                    </div>
 
-                    <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', color: '#4b5563', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-                      <span>📍 {row.market}</span>
-                      <span>🗺 {row.district}</span>
-                      <span>📅 {row.price_date}</span>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
-                        Min {formatRate(row.min_price)} · Max {formatRate(row.max_price)}
+                      <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8rem', color: '#4b5563', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                        <span>📍 {row.market}</span>
+                        <span>🗺 {row.district}</span>
+                        <span>📅 {row.price_date}</span>
                       </div>
-                      <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn" style={{ fontSize: '0.75rem', padding: '0.3rem 0.7rem' }}>
-                        Share
-                      </button>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                          Min {formatRowRate(row.min_price, row)} · Max {formatRowRate(row.max_price, row)}
+                        </div>
+                        <button onClick={() => shareOnWhatsApp(row)} className="km-wa-btn" style={{ fontSize: '0.75rem', padding: '0.3rem 0.7rem' }}>
+                          Share
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -1763,9 +2037,20 @@ export default function App() {
                         ? lang === 'KN' ? 'ಎಲ್ಲಾ ಕರ್ನಾಟಕ ಜಿಲ್ಲೆಗಳ ಸರಾಸರಿ' : 'Karnataka-wide average across all reporting APMCs'
                         : `${trendDistrict} ${lang === 'KN' ? 'ಜಿಲ್ಲೆ' : 'District'}`}
                       {' · '}
-                      {unit === 'KG' ? '₹ / Kg' : '₹ / Quintal'}
+                      {getFullUnitLabel(unit, trendResult.unitMode, lang)}
                       {trendData.length > 0 && ` · ${lang === 'KN' ? 'ಕಳೆದ 7 ದಿನಗಳು' : 'Last 7 days'} (${trendData.length} ${lang === 'KN' ? 'ದಿನಗಳ ದತ್ತಾಂಶ' : 'auction dates'})`}
                     </div>
+                    {trendResult.excludedCount > 0 && (
+                      <div style={{ fontSize: '0.75rem', color: '#1d4ed8', marginTop: '0.2rem', fontWeight: 600 }}>
+                        {trendResult.unitMode === UNIT_1000_NUTS
+                          ? lang === 'KN'
+                            ? `ಸೂಚನೆ: ${trendResult.excludedCount} ತೂಕ-ಆಧಾರಿತ (ಕ್ವಿಂಟಾಲ್) ದಾಖಲೆಗಳನ್ನು ಈ 1,000 ಕಾಯಿಗಳ ಸರಾಸರಿಯಿಂದ ಹೊರಗಿಡಲಾಗಿದೆ.`
+                            : `Note: ${trendResult.excludedCount} weight-based (/ Quintal) record${trendResult.excludedCount > 1 ? 's were' : ' was'} excluded from this per-1,000-nuts average.`
+                          : lang === 'KN'
+                          ? `ಸೂಚನೆ: ${trendResult.excludedCount} 1,000 ಕಾಯಿ ದರದ ದಾಖಲೆಗಳನ್ನು ಈ ಕ್ವಿಂಟಾಲ್ ಸರಾಸರಿಯಿಂದ ಹೊರಗಿಡಲಾಗಿದೆ.`
+                          : `Note: ${trendResult.excludedCount} per-1,000-nuts record${trendResult.excludedCount > 1 ? 's were' : ' was'} excluded from this per-Quintal average.`}
+                      </div>
+                    )}
                   </div>
                   {trendData.length > 1 && (() => {
                     const first = trendData[0].avgModal;
@@ -1791,6 +2076,7 @@ export default function App() {
                 <PriceTrendChart
                   data={trendData}
                   unit={unit}
+                  unitMode={trendResult.unitMode}
                   lang={lang}
                   cropLabel={trendCrop}
                 />
@@ -1937,6 +2223,65 @@ export default function App() {
                   ? `ಇತ್ತೀಚಿನ ದತ್ತಾಂಶ: ${latestDate}`
                   : `Latest Synced Auction: ${latestDate}`}
               </span>
+            </div>
+
+            {/* Social Media Links */}
+            <div style={{ marginTop: '1rem' }}>
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: '#d8b4fe',
+                  marginBottom: '0.1rem',
+                }}
+              >
+                {lang === 'KN' ? 'ನಮ್ಮನ್ನು ಅನುಸರಿಸಿ' : 'Follow Us'}
+              </div>
+              <div className="km-social-row" style={{ marginTop: '0.45rem' }}>
+                <a
+                  href="https://www.youtube.com/@Superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-yt"
+                  aria-label="YouTube - @Superinfos6"
+                  title="YouTube (@Superinfos6)"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                  <span>YouTube</span>
+                </a>
+                <a
+                  href="https://www.instagram.com/superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-ig"
+                  aria-label="Instagram - superinfos6"
+                  title="Instagram (@superinfos6)"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                  <span>Instagram</span>
+                </a>
+                <a
+                  href="https://www.facebook.com/superinfos6"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="km-social-link km-social-fb"
+                  aria-label="Facebook - superinfos6"
+                  title="Facebook (superinfos6)"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22.675 0h-21.35C.597 0 0 .597 0 1.325v21.351C0 23.403.597 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.597 1.323-1.324V1.325C24 .597 23.403 0 22.675 0z" />
+                  </svg>
+                  <span>Facebook</span>
+                </a>
+              </div>
             </div>
           </div>
 
@@ -2108,8 +2453,8 @@ export default function App() {
               </div>
               <div style={{ opacity: 0.85 }}>
                 {lang === 'KN'
-                  ? 'ಸೂಚನೆ: ದರಗಳು ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್‌ಗೆ (100 ಕೆ.ಜಿ) ಸೂಚ್ಯಂಕವಾಗಿವೆ; ವ್ಯಾಪಾರಕ್ಕೂ ಮುನ್ನ ಸ್ಥಳೀಯ APMC ದರವನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.'
-                  : 'Note: Rates are indicative APMC auction figures per Quintal (100 kg); verify at local mandi yards before trading.'}
+                  ? 'ಸೂಚನೆ: ದರಗಳು ಪ್ರತಿ ಕ್ವಿಂಟಾಲ್‌ಗೆ (100 ಕೆ.ಜಿ) ಸೂಚ್ಯಂಕವಾಗಿವೆ (ತೆಂಗಿನಕಾಯಿ/ಎಳನೀರು ಹೆಚ್ಚಿನ ಮಂಡಿಗಳಲ್ಲಿ 1,000 ಕಾಯಿಗೆ); ವ್ಯಾಪಾರಕ್ಕೂ ಮುನ್ನ ಸ್ಥಳೀಯ APMC ದರವನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.'
+                  : 'Note: Indicative APMC auction figures per Quintal (100 kg); Coconut/Tender Coconut rates are often quoted per 1,000 nuts — verify at local mandi yards before trading.'}
               </div>
             </div>
           </div>

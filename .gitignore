@@ -26,3 +26,13 @@ dist-ssr
 .dev.vars
 *.jks
 *.keystore
+
+# Local social-posting state & temp files
+scripts/.last-posted-*.txt
+scripts/.prev-*.json
+scripts/.tmp-*
+test-voice.mp3
+
+# Heavy local media assets (~36 MB total — only needed locally unless running social scripts in CI)
+scripts/music/
+scripts/templates/
