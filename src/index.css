@@ -1063,3 +1063,44 @@ body {
 .km-social-link-light:hover {
   color: #ffffff;
 }
+
+/* ── Borewell Cost Calculator ── */
+.km-borewell-wrap {
+  padding-bottom: 2.5rem;
+}
+
+.km-borewell-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.km-bw-num-input {
+  width: 84px;
+  padding: 0.32rem 0.5rem;
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.km-bw-slider {
+  width: 100%;
+  margin-top: 0.45rem;
+  accent-color: #42145f;
+  cursor: pointer;
+}
+
+.km-bw-slider-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #6b7280;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 960px) {
+  .km-borewell-grid {
+    grid-template-columns: 1fr;
+  }
+}

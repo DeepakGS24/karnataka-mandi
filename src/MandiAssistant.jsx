@@ -56,6 +56,7 @@ const PATH_TO_PAGE = {
   '/trends': 'TRENDS',
   '/schemes': 'SCHEMES',
   '/guides': 'GUIDES',
+  '/borewell-calculator': 'BOREWELL',
   '/buy': 'BUY',
   '/farmland': 'FARMLAND',
   '/about': 'ABOUT',

@@ -7,6 +7,7 @@ import SubsidiesHub from './SubsidiesHub';
 import FarmerGuides from './FarmerGuides';
 import LegalPages from './LegalPages';
 import MandiAssistant from './MandiAssistant';
+import BorewellCalculator from './BorewellCalculator';
 import {
   UNIT_1000_NUTS,
   UNIT_QUINTAL,
@@ -92,6 +93,7 @@ const PAGE_PATH = {
   TRENDS:     '/trends',
   SCHEMES:    '/schemes',
   GUIDES:     '/guides',
+  BOREWELL:   '/borewell-calculator',
   ASSISTANT:  '/assistant',
   BUY:        '/buy',
   FARMLAND:   '/farmland',
@@ -111,6 +113,7 @@ const LEGACY_HASH_PAGE = {
   trends:     'TRENDS',
   schemes:    'SCHEMES',
   guides:     'GUIDES',
+  'borewell-calculator': 'BOREWELL',
   assistant:  'ASSISTANT',
   buy:        'BUY',
   farmland:   'FARMLAND',
@@ -150,6 +153,11 @@ const SEO_META = {
     title: 'Karnataka Farmer Guides: APMC E-Tender, Copra Grading & FRUITS ID | Karnataka Mandi',
     description:
       'Educational guides in English and Kannada on APMC modal pricing, Tiptur copra grading, arecanut varieties, mandi deductions, and FRUITS ID.',
+  },
+  BOREWELL: {
+    title: 'Borewell Drilling Cost Calculator Karnataka (2027) | Karnataka Mandi',
+    description:
+      'Estimate 2027 agricultural borewell drilling costs across all 31 Karnataka districts with progressive depth slabs, MS vs. PVC casing, pump/GST options, and Ganga Kalyana subsidy info.',
   },
   ASSISTANT: {
     title: 'Mandi Sahayaka AI Assistant — Karnataka Mandi',
@@ -721,6 +729,15 @@ export default function App() {
               </a>
 
               <a
+                href="/borewell-calculator"
+                onClick={(e) => handleNavLinkClick(e, 'BOREWELL')}
+                className={`km-inline-link ${activePage === 'BOREWELL' ? 'km-inline-link-active' : ''}`}
+                style={{ color: activePage === 'BOREWELL' ? '#ffffff' : '#bae6fd', textDecoration: 'none' }}
+              >
+                {lang === 'KN' ? 'ಬೋರ್‌ವೆಲ್' : 'Borewell'}
+              </a>
+
+              <a
                 href="/assistant"
                 onClick={(e) => handleNavLinkClick(e, 'ASSISTANT')}
                 className={`km-inline-link ${activePage === 'ASSISTANT' ? 'km-inline-link-active' : ''}`}
@@ -804,6 +821,8 @@ export default function App() {
                 ? lang === 'KN' ? 'ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು ಮತ್ತು ಸಹಾಯಧನ' : 'Govt Schemes & Subsidies'
                 : activePage === 'GUIDES'
                 ? lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ' : 'Farmer Guides'
+                : activePage === 'BOREWELL'
+                ? lang === 'KN' ? 'ಬೋರ್‌ವೆಲ್ ವೆಚ್ಚ ಲೆಕ್ಕಾಚಾರ' : 'Borewell Calculator'
                 : activePage === 'ASSISTANT'
                 ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ' : 'AI Assistant'
                 : activePage === 'BUY'
@@ -834,6 +853,8 @@ export default function App() {
               ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಮತ್ತು ಕೇಂದ್ರ ಸರ್ಕಾರದ ಕೃಷಿ ಸಹಾಯಧನ ಯೋಜನೆಗಳು' : 'Karnataka & Central Govt Farm Subsidies & Schemes'
               : activePage === 'GUIDES'
               ? lang === 'KN' ? 'ಕೃಷಿ ಮಾರುಕಟ್ಟೆ ಮತ್ತು ಸರ್ಕಾರಿ ಯೋಜನೆಗಳ ಮಾರ್ಗದರ್ಶಿ' : 'Karnataka Farmer Guides — APMC Pricing & Crop Insights'
+              : activePage === 'BOREWELL'
+              ? lang === 'KN' ? 'ಕರ್ನಾಟಕ ಕೃಷಿ ಬೋರ್‌ವೆಲ್ ವೆಚ್ಚ ಲೆಕ್ಕಾಚಾರ (2027)' : 'Karnataka Agricultural Borewell Cost Calculator (2027)'
               : activePage === 'ASSISTANT'
               ? lang === 'KN' ? 'ಮಂಡಿ ಸಹಾಯಕ — AI ಸಹಾಯಕ' : 'Mandi Sahayaka — AI Assistant'
               : activePage === 'BUY'
@@ -871,6 +892,10 @@ export default function App() {
               ? lang === 'KN'
                 ? 'APMC ಇ-ಟೆಂಡರ್ ದರ ವ್ಯವಸ್ಥೆ, ಕೊಬ್ಬರಿ ಮತ್ತು ಅಡಿಕೆ ಗ್ರೇಡಿಂಗ್, ಮಾರುಕಟ್ಟೆ ಶುಲ್ಕಗಳು ಮತ್ತು FRUITS ID ನೋಂದಣಿ ಕುರಿತು ಸಂಪೂರ್ಣ ಮಾಹಿತಿ.'
                 : 'In-depth articles explaining Karnataka APMC e-tender auctions, copra & arecanut grading, mandi fee rules, and FRUITS Farmer ID registration.'
+              : activePage === 'BOREWELL'
+              ? lang === 'KN'
+                ? 'ಕರ್ನಾಟಕದ 31 ಜಿಲ್ಲೆಗಳಿಗೆ ಹಂತವಾರು ಡ್ರಿಲ್ಲಿಂಗ್ ದರ, MS vs. PVC ಕೇಸಿಂಗ್, ಪಂಪ್/GST ಆಯ್ಕೆ ಮತ್ತು ಗಂಗಾ ಕಲ್ಯಾಣ ಸಹಾಯಧನ ವಿವರ.'
+                : 'Estimate 6.5-inch farm borewell drilling costs across all 31 Karnataka districts with regional rock slabs, MS vs. PVC casing, pump/GST options, and Ganga Kalyana subsidy links.'
               : activePage === 'ASSISTANT'
               ? lang === 'KN'
                 ? 'ಲೈವ್ ಕರ್ನಾಟಕ APMC ದರಗಳು, ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು ಅಥವಾ ತಕ್‌ಪಟ್ಟಿ ಸ್ಲಿಪ್ ಫೋಟೋ ಕುರಿತು ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಕೇಳಿ.'
@@ -2148,6 +2173,13 @@ export default function App() {
         </main>
       )}
 
+      {/* ===================== VIEW 6B: BOREWELL COST CALCULATOR ===================== */}
+      {activePage === 'BOREWELL' && (
+        <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
+          <BorewellCalculator lang={lang} onNavigate={navigate} />
+        </main>
+      )}
+
       {/* ===================== VIEW 7: AI ASSISTANT ===================== */}
       {activePage === 'ASSISTANT' && (
         <main style={{ maxWidth: 1180, margin: '-2.85rem auto 0', padding: '0 1.25rem' }}>
@@ -2329,6 +2361,14 @@ export default function App() {
               style={{ textDecoration: 'none' }}
             >
               {lang === 'KN' ? 'ರೈತರ ಮಾರ್ಗದರ್ಶಿ (Farmer Guides) 📘' : 'Farmer Guides & Market Insights 📘'}
+            </a>
+            <a
+              href="/borewell-calculator"
+              onClick={(e) => { e.preventDefault(); navigateFromFooter('BOREWELL'); }}
+              className="km-footer-link"
+              style={{ color: '#bae6fd', fontWeight: 700, textDecoration: 'none' }}
+            >
+              {lang === 'KN' ? 'ಬೋರ್‌ವೆಲ್ ವೆಚ್ಚ ಲೆಕ್ಕಾಚಾರ (2027) 🛠️' : 'Borewell Cost Calculator (2027) 🛠️'}
             </a>
             <a
               href="/assistant"

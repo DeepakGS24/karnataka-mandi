@@ -3,6 +3,8 @@
 // Uses native fetch() against Supabase REST, Gemini API (tool-calling + vision),
 // optional Groq fallback, and optional Cloudflare Workers KV (MANDI_AI_CACHE).
 
+import { calculateBorewellCost, formatINR } from '../../src/utils/borewellModel.js';
+
 const DEFAULT_TEXT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_VISION_MODEL = 'gemini-3.8-flash';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
@@ -227,6 +229,22 @@ const GEMINI_TOOLS = [
             query: { type: 'STRING', description: 'Topic or service keyword' },
           },
           required: ['query'],
+        },
+      },
+      {
+        name: 'estimate_borewell_cost',
+        description:
+          'Estimate 2027 Karnataka agricultural 6.5-inch borewell drilling cost (Low, Typical, High range) using regional geological slabs, MS/PVC casing, optional submersible pump/pipes/cable package, and optional 18% GST.',
+        parameters: {
+          type: 'OBJECT',
+          properties: {
+            district: { type: 'STRING', description: 'Karnataka district name in English, e.g. Tumakuru, Kolar, Shivamogga, Belagavi' },
+            depth_ft: { type: 'INTEGER', description: 'Target borewell depth in feet (100-1400, default 800)' },
+            casing_ft: { type: 'INTEGER', description: 'Casing pipe length in feet (20-150, optional)' },
+            casing_type: { type: 'STRING', description: 'MS (default, heavy steel) or PVC' },
+            include_pump: { type: 'BOOLEAN', description: 'Include pump, HDPE/column pipes, cable, starter panel & lowering' },
+            include_gst: { type: 'BOOLEAN', description: 'Include 18% GST' },
+          },
         },
       },
     ],
@@ -648,6 +666,57 @@ async function runTool(name, args, ctx) {
     return { count: hits.length, results: hits.slice(0, 4) };
   }
 
+  if (name === 'estimate_borewell_cost') {
+    const est = calculateBorewellCost({
+      district: cleanTerm(safeArgs.district),
+      depthFt: safeArgs.depth_ft || 800,
+      casingFt: safeArgs.casing_ft || undefined,
+      casingType: String(safeArgs.casing_type || 'MS').toUpperCase() === 'PVC' ? 'PVC' : 'MS',
+      includePump: Boolean(safeArgs.include_pump),
+      includeGst: Boolean(safeArgs.include_gst),
+    });
+
+    addAction(actions, {
+      type: 'link',
+      label: 'Open Borewell Calculator',
+      labelKn: 'ಬೋರ್‌ವೆಲ್ ಕ್ಯಾಲ್ಕುಲೇಟರ್ ತೆರೆಯಿರಿ',
+      path: '/borewell-calculator',
+    });
+    if (est.isHighSlabGangaKalyana) {
+      addAction(actions, {
+        type: 'link',
+        label: 'View Schemes (Ganga Kalyana)',
+        labelKn: 'ಯೋಜನೆಗಳು (ಗಂಗಾ ಕಲ್ಯಾಣ)',
+        path: '/schemes',
+      });
+    }
+
+    return {
+      calculator_url: 'https://karnatakamandi.com/borewell-calculator',
+      zone: est.zone.nameEn,
+      district: est.district || null,
+      depth_ft: est.depthFt,
+      casing_ft: est.casingFt,
+      casing_type: est.casingType,
+      include_pump: est.includePump,
+      pump_hp: est.includePump ? est.pumpHp : null,
+      include_gst: est.includeGst,
+      drilling_subtotal: `${formatINR(est.drillingSubtotal.low)} – ${formatINR(est.drillingSubtotal.high)} (typical ${formatINR(est.drillingSubtotal.typical)})`,
+      casing_cost: `${formatINR(est.casing.low)} – ${formatINR(est.casing.high)} (typical ${formatINR(est.casing.typical)})`,
+      rig_and_site_charges: `${formatINR(est.rigCharges.low)} – ${formatINR(est.rigCharges.high)} (typical ${formatINR(est.rigCharges.typical)})`,
+      pump_package_cost: est.pumpPackage
+        ? `${formatINR(est.pumpPackage.subtotal.low)} – ${formatINR(est.pumpPackage.subtotal.high)} (typical ${formatINR(est.pumpPackage.subtotal.typical)})`
+        : null,
+      gst_18_pct: est.includeGst
+        ? `${formatINR(est.gst.low)} – ${formatINR(est.gst.high)} (typical ${formatINR(est.gst.typical)})`
+        : null,
+      estimated_total_range: `${formatINR(est.grandTotal.low)} – ${formatINR(est.grandTotal.high)}`,
+      typical_total: formatINR(est.grandTotal.typical),
+      ganga_kalyana_higher_slab_district: est.isHighSlabGangaKalyana,
+      note: 'Indicative 2027 Karnataka estimate. Suggest comparing 2–3 KGWA-registered driller quotes and using /borewell-calculator to adjust sliders.',
+    };
+  }
+
   return { error: `Unknown tool: ${name}` };
 }
 
@@ -672,6 +741,7 @@ function buildSystemInstruction(lang, unit, preferences) {
     '- Keep canonical contacts straight:',
     '  * DGS FarmVille produce orders (/buy): +91 99802 32297 (Coconut, Tender Coconut, Copra, Arecanut, Banana, Green Chilli).',
     '  * Managed Farmland near Gulur, Tumkur (/farmland) & general website Contact (/contact): +91 91086 39241 and contact@karnatakamandi.com.',
+    '- For borewell drilling cost questions, call estimate_borewell_cost and include the link https://karnatakamandi.com/borewell-calculator plus mention Ganga Kalyana when relevant.',
     '- For subsidy queries, remind users that budgets/deadlines depend on annual circulars and to verify at their local Raitha Samparka Kendra (RSK).',
     '- Privacy & safety: Never ask for Aadhaar numbers, OTPs, or bank account details. If a user pastes sensitive ID numbers, do NOT repeat those digits back; politely remind them not to share private IDs and still answer their question.',
     '- If the user uploads a photo (e.g., APMC takpatti / sale slip or a crop/produce photo): read visible weights, rates, deductions, and net amounts carefully, flag possible arithmetic checks clearly, or give practical crop-condition observations while advising verification with an agronomist or local APMC officer.',
